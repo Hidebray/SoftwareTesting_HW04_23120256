@@ -1,0 +1,61 @@
+# External Runtime Configuration for EShop (HW04 Core 3 Features: FR-02, FR-08, FR-13)
+# Passed externally to the project-agnostic `web-automation-tester` Agent Skill.
+
+runner_id: "23120256"
+project_name: "EShop"
+
+paths:
+  test_data_dir: "test-data"
+  pages_dir: "tests/pages"
+  fixtures_dir: "tests/fixtures"
+  raw_ai_dir: "tests/raw-ai"
+  specs_dir: "tests/specs"
+  html_reports_dir: "html-reports"
+  playwright_config: "playwright.config.ts"
+
+thresholds:
+  min_cases_per_feature: 12
+  min_assertion_patterns: 3
+  required_browsers: ["chromium", "firefox", "webkit"]
+  max_static_retry: 2
+
+isolation:
+  db_reset_command: "powershell -ExecutionPolicy Bypass -File scripts/reset_sut.ps1"
+  locale: "vi-VN"
+  timezone: "Asia/Ho_Chi_Minh"
+
+apps:
+  web:
+    base_url: "http://localhost:5173"
+  admin:
+    base_url: "http://localhost:5174"
+  api:
+    base_url: "http://localhost:3000"
+
+features:
+  - id: "FR-02"
+    name: "Login & Account Lockout"
+    app: "web"
+    route: "/login"
+    data_file: "test-data/fr02_login.json"
+    raw_spec_file: "tests/raw-ai/fr02_login.raw.spec.ts"
+    final_spec_file: "tests/specs/fr02_login.spec.ts"
+    pom_file: "tests/pages/LoginPage.ts"
+
+  - id: "FR-08"
+    name: "Checkout (Web)"
+    app: "web"
+    route: "/checkout"
+    data_file: "test-data/fr08_checkout.json"
+    raw_spec_file: "tests/raw-ai/fr08_checkout.raw.spec.ts"
+    final_spec_file: "tests/specs/fr08_checkout.spec.ts"
+    pom_file: "tests/pages/CheckoutPage.ts"
+
+  - id: "FR-13"
+    name: "Dashboard (Web Admin)"
+    app: "admin"
+    route: "/"
+    data_file: "test-data/fr13_dashboard.json"
+    raw_spec_file: "tests/raw-ai/fr13_dashboard.raw.spec.ts"
+    final_spec_file: "tests/specs/fr13_dashboard.spec.ts"
+    pom_file: "tests/pages/AdminDashboardPage.ts"

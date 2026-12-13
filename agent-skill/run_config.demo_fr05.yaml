@@ -1,0 +1,41 @@
+# External Runtime Configuration for Agent Skill Reusability Demo (4th Feature: FR-05)
+# Demonstrates zero-code-change reuse of `web-automation-tester` on a new web feature.
+
+runner_id: "23120256"
+project_name: "EShop (Skill Reusability Demo — FR-05)"
+
+paths:
+  test_data_dir: "demo-skill-fr05"
+  pages_dir: "demo-skill-fr05"
+  fixtures_dir: "tests/fixtures"
+  raw_ai_dir: "demo-skill-fr05"
+  specs_dir: "demo-skill-fr05"
+  html_reports_dir: "demo-skill-fr05/html-report"
+  playwright_config: "playwright.config.ts"
+
+thresholds:
+  min_cases_per_feature: 12
+  min_assertion_patterns: 3
+  required_browsers: ["chromium", "firefox", "webkit"]
+  max_static_retry: 2
+
+isolation:
+  db_reset_command: "powershell -ExecutionPolicy Bypass -File scripts/reset_sut.ps1"
+  locale: "vi-VN"
+  timezone: "Asia/Ho_Chi_Minh"
+
+apps:
+  web:
+    base_url: "http://localhost:5173"
+  api:
+    base_url: "http://localhost:3000"
+
+features:
+  - id: "FR-05"
+    name: "Product Listing & Search"
+    app: "web"
+    route: "/"
+    data_file: "demo-skill-fr05/fr05_search.json"
+    raw_spec_file: "demo-skill-fr05/fr05_search.raw.spec.ts"
+    final_spec_file: "demo-skill-fr05/fr05_search.spec.ts"
+    pom_file: "demo-skill-fr05/ProductSearchPage.ts"
