@@ -12,7 +12,7 @@ description: >-
 
 A universal, **project-agnostic** 5-stage engineering protocol for designing, generating, statically validating, human-reviewing, and executing cross-browser Web UI end-to-end (E2E) automation suites with Playwright.
 
-All project-specific parameters (`runner_id`, `apps` / `base_urls`, `features`, `min_cases_per_feature`, `browsers`, `db_reset_command`, `auth_profiles`, and output paths) **MUST** be supplied externally via a runtime configuration file (`run_config.yaml`). Never hardcode target application names, URLs, credentials, feature IDs, or runner/student identifiers inside this skill.
+All project-specific parameters (`runner_id`, `apps` / `base_urls`, `features`, `thresholds.min_cases_per_feature`, `thresholds.required_browsers`, `isolation.db_reset_command`, `auth_profiles`, and `paths`) **MUST** be supplied externally via a runtime configuration file (`run_config.yaml`). Never hardcode target application names, URLs, credentials, feature IDs, or runner/student identifiers inside this skill.
 
 ---
 
@@ -80,6 +80,16 @@ apps:
   api:
     base_url: "https://api.example.test"
 
+auth_profiles:
+  standard_user:
+    email_env: "TEST_USER_EMAIL"
+    password_env: "TEST_USER_PASSWORD"
+    role: "user"
+  admin_user:
+    email_env: "TEST_ADMIN_EMAIL"
+    password_env: "TEST_ADMIN_PASSWORD"
+    role: "admin"
+
 features:
   - id: "FEAT-01"
     name: "<Feature Display Name>"
@@ -141,7 +151,7 @@ Read [references/selector_and_assertion_guide.md](./references/selector_and_asse
 - Generate the initial test script at `feature.raw_spec_file` (inside `paths.raw_ai_dir`).
 - Load test rows dynamically from `feature.data_file` (e.g., `import` or `fs.readFileSync`) and iterate cleanly (`for (const tc of testData)`) or bind named DDT cases.
 - Apply at least `thresholds.min_assertion_patterns` (minimum **3**, recommended **5**) distinct assertion pattern groups from [references/selector_and_assertion_guide.md](./references/selector_and_assertion_guide.md).
-- **Preserve the Raw Baseline:** Commit or snapshot `feature.raw_spec_file` intact before human editing so Stage 4 can produce an auditable diff (`raw-ai` vs. `specs`).
+- **Preserve the Raw Baseline & Isolate from Production Runs:** Commit or snapshot `feature.raw_spec_file` intact inside `paths.raw_ai_dir` before human editing so Stage 4 can produce an auditable diff (`raw-ai` vs. `specs`). Configure `playwright.config.ts` with `testDir: paths.specs_dir` (and/or `testIgnore` covering `paths.raw_ai_dir`) so Stage 5 multi-browser execution runs only finalized specs and never accidentally executes `*.raw.spec.ts` drafts.
 
 ---
 
@@ -150,7 +160,7 @@ Read [references/selector_and_assertion_guide.md](./references/selector_and_asse
 Never let an LLM self-certify static quality. Run the deterministic validator script against the generated suite and `run_config.yaml`:
 
 ```bash
-python scripts/validate_automation_suite.py --config <path/to/run_config.yaml> --mode raw --report <path/to/static_validation_report.json>
+python <skill_dir>/scripts/validate_automation_suite.py --config <path/to/run_config.yaml> --root <project_root> --mode raw --report <path/to/static_validation_report.json>
 ```
 
 (Re-run with `--mode final` after Stage 4 fixes to verify the finalized specs in `paths.specs_dir`.)
@@ -159,7 +169,7 @@ The validator enforces fixed, machine-checked gates:
 1. **Test Case Quota:** Executed test count per feature (counting static `test(...)` calls plus DDT loop iterations over external JSON/CSV datasets) `>= thresholds.min_cases_per_feature`.
 2. **Externalized DDT Compliance:** Each spec imports/reads external `.json`/`.csv` test data; rejects large inline hardcoded data arrays inside `.spec.ts`.
 3. **Assertion Pattern Diversity:** Each spec uses `>= thresholds.min_assertion_patterns` (at least 3) distinct assertion pattern groups.
-4. **Anti-Pattern Blocking:** Flags `test.only`, `test.skip` without reason, brittle absolute XPath (`/html/body/...`), and `waitForTimeout(...)` lacking an explicit `@justified-wait` annotation explaining a specification-mandated time window.
+4. **Anti-Pattern Blocking:** Flags `test.only`, `test.skip` lacking an explicit `@justified-skip` annotation, brittle absolute XPath (`/html/body/...`), and `waitForTimeout(...)` lacking an explicit `@justified-wait` annotation explaining a specification-mandated time window.
 5. **Multi-Browser Configuration:** Verifies `paths.playwright_config` defines all engines listed in `thresholds.required_browsers` (minimum 3 browsers).
 
 - **Decision (`PASS?`):**
@@ -172,7 +182,7 @@ The validator enforces fixed, machine-checked gates:
 
 Read [references/human_review_rubric.md](./references/human_review_rubric.md).
 
-1. **Dry-Run Raw AI Spec on Live SUT:** Execute `feature.raw_spec_file` against the live SUT to surface real runtime issues (broken locators, race conditions, state leakage, false passes, false fails).
+1. **Dry-Run Raw AI Spec on Live SUT:** Execute `feature.raw_spec_file` explicitly against the live SUT (keeping `playwright.config.ts` pointed at `testDir: paths.specs_dir` with `paths.raw_ai_dir` isolated from default runs) to surface real runtime issues (broken locators, race conditions, state leakage, false passes, false fails).
 2. **Audit & Classify Every AI Defect:** Categorize each flaw found in the AI-generated draft across the **5 Defect Categories**:
    - *Fragile Selector*
    - *Weak / Missing Assertion*
@@ -204,7 +214,11 @@ Ensure every generated HTML report visibly displays `Run by: {runner_id}` and an
 1. **Layer 1 (Native Playwright Metadata):** Pass `runner_id`, `timestamp` (`new Date().toISOString()`), `feature`, and `browser` through Playwright's `defineConfig({ metadata: ... })` and `testInfo.annotations`.
 2. **Layer 2 (Visible Title & Top Attribution Banner):** Stamp and verify each generated `index.html` using:
    ```bash
-   node scripts/stamp_html_report.mjs --report <path/to/html-report/index.html> --runner-id <runner_id> --feature <feature_id> --browser <browser> --timestamp <ISO_8601>
+   # Stamp attribution header & <title> (accepts --runner-id or --student-id)
+   node <skill_dir>/scripts/stamp_html_report.mjs --report <path/to/html-report/index.html> --runner-id <runner_id> --feature <feature_id> --browser <browser> --timestamp <ISO_8601>
+
+   # Independently verify attribution presence without mutating HTML
+   node <skill_dir>/scripts/stamp_html_report.mjs --report <path/to/html-report/index.html> --runner-id <runner_id> --timestamp <ISO_8601> --feature <feature_id> --browser <browser> --verify
    ```
    - Updates `<title>` and injects a static attribution header bar showing `Run by: {runner_id}` + ISO timestamp + feature + browser.
    - Strictly forbidden from modifying Playwright's embedded test outcome payload, traces, or screenshots.

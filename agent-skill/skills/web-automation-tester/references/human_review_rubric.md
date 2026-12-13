@@ -50,7 +50,7 @@ Record all Stage 4 findings in the project's Main Report using this standardized
 
 | Feature | TC ID / Area | AI Defect Category | Root Cause | What AI Generated (Raw) | Human Fix / Extension (Final) | Commit Ref |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `<FEAT-ID>` | `<TC-ID>` | `FRAGILE_SELECTOR` / `WEAK_ASSERTION` / `FLAKY_WAIT_OR_STATE` / `MISSING_EDGE_CASE` / `BUG_AS_EXPECTED` | `prompt_quality` / `model_limitation` / `feature_characteristic` | Concise summary of raw AI flaw or omission | Exact remediation applied in `tests/specs/` | `<short-sha>` |
+| `<FEAT-ID>` | `<TC-ID>` | `FRAGILE_SELECTOR` / `WEAK_ASSERTION` / `FLAKY_WAIT_OR_STATE` / `MISSING_EDGE_CASE` / `BUG_AS_EXPECTED` | `prompt_quality` / `model_limitation` / `feature_characteristic` | Concise summary of raw AI flaw or omission | Exact remediation applied in `paths.specs_dir` | `<short-sha>` |
 
 ---
 

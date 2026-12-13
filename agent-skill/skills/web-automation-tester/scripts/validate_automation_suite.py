@@ -13,8 +13,9 @@ Checks enforced:
       spec; flags large inline hardcoded test-data arrays in `.spec.ts`.
   (c) Assertion pattern diversity: >= thresholds.min_assertion_patterns (default 3)
       distinct assertion pattern groups per `.spec.ts`.
-  (d) Anti-pattern blocking: forbids `test.only`, absolute XPath `/html/body/`,
-      and `waitForTimeout(...)` lacking a `@justified-wait` annotation.
+  (d) Anti-pattern blocking: forbids `test.only`, `test.skip` lacking a
+      `@justified-skip` annotation, absolute XPath `/html/body/`, and
+      `waitForTimeout(...)` lacking a `@justified-wait` annotation.
   (e) Multi-browser configuration: `playwright.config.ts` declares all engines
       listed in `thresholds.required_browsers` (default: chromium, firefox, webkit).
 """
@@ -385,10 +386,11 @@ def _resolve_collection_in_dataset(expr: str, dataset: Any) -> Optional[List[Any
         return None
     clean_expr = expr.strip()
 
-    # Check for simple `.filter(x => x.field === 'value')` or `!==`
+    # Check for simple `.filter(x => x.field === 'value')` or `!==` (supports optional parens & TS types)
     filter_match = re.search(
-        r"^(?P<base>.+?)\.filter\s*\(\s*\(?\s*(?P<var>\w+)\s*\)?\s*=>\s*(?P<body>.+?)\s*\)$",
+        r"^(?P<base>.+?)\.filter\s*\(\s*\(?\s*(?P<var>\w+)(?:\s*:\s*[^)=]+)?\s*\)?\s*=>\s*(?P<body>.+?)\s*\)$",
         clean_expr,
+        re.DOTALL,
     )
     if filter_match:
         base_items = _resolve_collection_in_dataset(filter_match.group("base"), dataset)
@@ -396,6 +398,9 @@ def _resolve_collection_in_dataset(expr: str, dataset: Any) -> Optional[List[Any
             return None
         var_name = filter_match.group("var")
         body = filter_match.group("body").strip()
+        # Strip optional outer parens around lambda body: `(x.kind === 'neg')`
+        while body.startswith("(") and body.endswith(")") and find_matching_delimiter(body, 0, "(", ")") == len(body) - 1:
+            body = body[1:-1].strip()
         eq_m = re.fullmatch(
             rf"{re.escape(var_name)}\.(\w+)\s*(===|==|!==|!=)\s*(['\"])(.*?)\3",
             body,
@@ -411,6 +416,26 @@ def _resolve_collection_in_dataset(expr: str, dataset: Any) -> Optional[List[Any
             want = neg != "!"
             return [item for item in base_items if isinstance(item, dict) and bool(item.get(field)) == want]
         return None
+
+    # Support Object.values(<expr>) on dict sections of dataset
+    obj_vals_m = re.fullmatch(r"Object\.values\s*\((.+)\)", clean_expr, re.DOTALL)
+    if obj_vals_m and isinstance(dataset, dict):
+        inner_expr = obj_vals_m.group(1).strip()
+        parts = [p for p in re.split(r"\.", inner_expr) if p]
+        candidates = [parts[1:], parts] if len(parts) > 1 else [parts]
+        for path_parts in candidates:
+            cur: Any = dataset
+            ok = True
+            for part in path_parts:
+                if isinstance(cur, dict) and part in cur:
+                    cur = cur[part]
+                else:
+                    ok = False
+                    break
+            if ok and isinstance(cur, dict):
+                return list(cur.values())
+        if len(parts) == 1:
+            return list(dataset.values())
 
     # Strip TypeScript `as ...` casts
     clean_expr = re.sub(r"\s+as\s+[\w\[\]<>\s|]+$", "", clean_expr).strip()
@@ -455,6 +480,86 @@ TEST_CALL_RE = re.compile(
 )
 
 
+def _find_matching_open_backward(text: str, close_idx: int, open_ch: str, close_ch: str) -> int:
+    """Walk backward from close_idx to find the matching opening delimiter, respecting strings."""
+    depth = 0
+    in_s = False
+    in_d = False
+    in_t = False
+    i = close_idx
+    while i >= 0:
+        ch = text[i]
+        # Count preceding backslashes to detect escaped quotes accurately
+        bs = 0
+        j = i - 1
+        while j >= 0 and text[j] == "\\":
+            bs += 1
+            j -= 1
+        escaped = (bs % 2) == 1
+        if in_s:
+            if ch == "'" and not escaped:
+                in_s = False
+        elif in_d:
+            if ch == '"' and not escaped:
+                in_d = False
+        elif in_t:
+            if ch == "`" and not escaped:
+                in_t = False
+        else:
+            if ch == "'" and not escaped:
+                in_s = True
+            elif ch == '"' and not escaped:
+                in_d = True
+            elif ch == "`" and not escaped:
+                in_t = True
+            elif ch == close_ch:
+                depth += 1
+            elif ch == open_ch:
+                depth -= 1
+                if depth == 0:
+                    return i
+        i -= 1
+    return -1
+
+
+def _extract_preceding_expression(code: str, dot_idx: int) -> Tuple[int, str]:
+    """Extract the full chained JS expression immediately before `.forEach`, supporting nested `(...)` and `[...]`."""
+    i = dot_idx - 1
+    while i >= 0 and code[i].isspace():
+        i -= 1
+    end_idx = i + 1
+    while i >= 0:
+        ch = code[i]
+        if ch == ")":
+            open_i = _find_matching_open_backward(code, i, "(", ")")
+            if open_i == -1:
+                break
+            i = open_i - 1
+        elif ch == "]":
+            open_i = _find_matching_open_backward(code, i, "[", "]")
+            if open_i == -1:
+                break
+            i = open_i - 1
+        elif ch.isalnum() or ch in "_$.":
+            i -= 1
+        elif ch in " \t\r\n":
+            # Allow whitespace across chained member access (e.g. `data\n  .filter(...)`)
+            k = i - 1
+            while k >= 0 and code[k] in " \t\r\n":
+                k -= 1
+            next_non_ws = i + 1
+            while next_non_ws < end_idx and code[next_non_ws] in " \t\r\n":
+                next_non_ws += 1
+            if (k >= 0 and code[k] == ".") or (next_non_ws < end_idx and code[next_non_ws] == "."):
+                i = k
+            else:
+                break
+        else:
+            break
+    start_idx = i + 1
+    return start_idx, code[start_idx:end_idx].strip()
+
+
 def count_test_cases(code_no_comments: str, dataset: Any) -> Tuple[int, Dict[str, Any]]:
     """
     Deterministically count executed Playwright test cases in a spec file,
@@ -462,25 +567,38 @@ def count_test_cases(code_no_comments: str, dataset: Any) -> Tuple[int, Dict[str
     """
     loop_spans: List[Tuple[int, int, str, int, int]] = []  # (start, end, expr, rows, tests_in_loop)
 
-    # 1. `for (const tc of <expr>) { ... }`
-    for m in re.finditer(r"\bfor\s*\(\s*(?:const|let|var)\s+[^)]*?\bof\s+([^)]+?)\)\s*\{", code_no_comments):
-        brace_open = m.end() - 1
+    # 1. `for (const tc of <expr>) { ... }` using balanced parentheses so nested calls like `.filter(...)` work
+    for m in re.finditer(r"\bfor\s*\(", code_no_comments):
+        paren_open = m.end() - 1
+        paren_close = find_matching_delimiter(code_no_comments, paren_open, "(", ")")
+        if paren_close == -1:
+            continue
+        header = code_no_comments[paren_open + 1 : paren_close].strip()
+        of_match = re.match(r"^(?:const|let|var)\s+.+?\bof\s+(.+)$", header, re.DOTALL)
+        if not of_match:
+            continue
+        expr = of_match.group(1).strip()
+
+        # Advance past whitespace after `)` to find loop body `{`
+        pos = paren_close + 1
+        while pos < len(code_no_comments) and code_no_comments[pos].isspace():
+            pos += 1
+        if pos >= len(code_no_comments) or code_no_comments[pos] != "{":
+            continue
+        brace_open = pos
         brace_close = find_matching_delimiter(code_no_comments, brace_open, "{", "}")
         if brace_close == -1:
             continue
         body = code_no_comments[brace_open + 1 : brace_close]
         inner_tests = len(TEST_CALL_RE.findall(body))
         if inner_tests > 0:
-            expr = m.group(1).strip()
             resolved = _resolve_collection_in_dataset(expr, dataset)
             rows = len(resolved) if resolved is not None else 0
             loop_spans.append((m.start(), brace_close, expr, rows, inner_tests))
 
-    # 2. `<expr>.forEach((...) => { ... })`
-    for m in re.finditer(
-        r"([A-Za-z_$][\w$.()]*(?:\.filter\([^)]*\))?)\s*\.forEach\s*\(",
-        code_no_comments,
-    ):
+    # 2. `<expr>.forEach((...) => { ... })` using balanced backward expression & forward body scanning
+    for m in re.finditer(r"\.forEach\s*\(", code_no_comments):
+        dot_idx = m.start()
         paren_open = m.end() - 1
         paren_close = find_matching_delimiter(code_no_comments, paren_open, "(", ")")
         if paren_close == -1:
@@ -488,10 +606,12 @@ def count_test_cases(code_no_comments: str, dataset: Any) -> Tuple[int, Dict[str
         body = code_no_comments[paren_open + 1 : paren_close]
         inner_tests = len(TEST_CALL_RE.findall(body))
         if inner_tests > 0:
-            expr = m.group(1).strip()
+            expr_start, expr = _extract_preceding_expression(code_no_comments, dot_idx)
+            if not expr:
+                continue
             resolved = _resolve_collection_in_dataset(expr, dataset)
             rows = len(resolved) if resolved is not None else 0
-            loop_spans.append((m.start(), paren_close, expr, rows, inner_tests))
+            loop_spans.append((expr_start, paren_close, expr, rows, inner_tests))
 
     # Deduplicate nested spans (keep outermost loop spans)
     loop_spans.sort(key=lambda s: (s[0], -s[1]))
@@ -679,24 +799,31 @@ def check_antipatterns(raw_source: str, code_no_comments: str) -> List[str]:
             f"FORBIDDEN_ABSOLUTE_XPATH (line {line_no}): Replace brittle '/html/body/...' XPath with resilient Playwright locator."
         )
 
-    # 3. waitForTimeout without `@justified-wait`
+    # 3. waitForTimeout without `@justified-wait` & test.skip without `@justified-skip`
     raw_lines = raw_source.splitlines()
     clean_lines = code_no_comments.splitlines()
     for idx, clean_line in enumerate(clean_lines):
+        current_raw = raw_lines[idx] if idx < len(raw_lines) else ""
+        prev_raw = ""
+        p = idx - 1
+        while p >= 0:
+            if raw_lines[p].strip():
+                prev_raw = raw_lines[p]
+                break
+            p -= 1
+
         if re.search(r"\bwaitForTimeout\s*\(", clean_line):
-            current_raw = raw_lines[idx] if idx < len(raw_lines) else ""
-            # Find previous non-empty raw line
-            prev_raw = ""
-            p = idx - 1
-            while p >= 0:
-                if raw_lines[p].strip():
-                    prev_raw = raw_lines[p]
-                    break
-                p -= 1
             if "@justified-wait" not in current_raw and "@justified-wait" not in prev_raw:
                 violations.append(
                     f"UNJUSTIFIED_WAIT_FOR_TIMEOUT (line {idx + 1}): Replace waitForTimeout() with "
                     f"deterministic waitForResponse/web-first expect, or annotate with '// @justified-wait: <spec reason>'."
+                )
+
+        if re.search(r"\btest(?:\.describe)?\.skip\s*\(", clean_line):
+            if "@justified-skip" not in current_raw and "@justified-skip" not in prev_raw:
+                violations.append(
+                    f"UNJUSTIFIED_TEST_SKIP (line {idx + 1}): Remove 'test.skip' or annotate with "
+                    f"'// @justified-skip: <reason>' explaining why this test is skipped."
                 )
 
     return violations
