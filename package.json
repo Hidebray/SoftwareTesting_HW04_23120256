@@ -1,0 +1,23 @@
+{
+  "name": "software-testing-hw04-23120256",
+  "version": "1.0.0",
+  "description": "HW04 AI-First Web Automation Testing Suite (Playwright + TypeScript + Cross-Browser Attribution) — Student ID: 23120256",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "test:matrix": "node scripts/run_matrix_9_reports.mjs",
+    "reset:sut": "powershell -ExecutionPolicy Bypass -File scripts/reset_sut.ps1",
+    "validate:raw": "python agent-skill/skills/web-automation-tester/scripts/validate_automation_suite.py --config agent-skill/run_config.eshop.yaml --root . --mode raw",
+    "validate:final": "python agent-skill/skills/web-automation-tester/scripts/validate_automation_suite.py --config agent-skill/run_config.eshop.yaml --root . --mode final",
+    "validate:demo": "python agent-skill/skills/web-automation-tester/scripts/validate_automation_suite.py --config agent-skill/run_config.demo_fr05.yaml --root . --mode final"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": [
+    "playwright.config.ts",
+    "reporters/**/*.ts",
+    "tests/**/*.ts",
+    "demo-skill-fr05/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "html-reports",
+    "test-results"
+  ]
+}

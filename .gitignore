@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Temporary Playwright execution outputs
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.env
+.env.local
+
+# Python cache
+__pycache__/
+*.pyc
+
+# IMPORTANT: Keep submission evidence directories tracked in Git
+!html-reports/
+!proof-image/
