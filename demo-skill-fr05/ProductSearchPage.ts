@@ -35,9 +35,9 @@ export class ProductSearchPage {
     this.searchForm = this.main.locator('form');
     this.searchInput = this.searchForm.getByPlaceholder('Tìm kiếm...');
     this.searchButton = this.searchForm.getByRole('button', { name: 'Tìm', exact: true });
-    this.searchFeedbackBanner = this.main.locator('div', {
+    this.searchFeedbackBanner = this.main.locator(':scope > div > div', {
       hasText: 'Kết quả tìm kiếm cho:',
-    }).first();
+    });
     this.errorHtmlBanner = this.main.locator('.bg-red-100');
     this.productGrid = this.main.locator('.grid');
     this.productCards = this.productGrid.locator(':scope > div');

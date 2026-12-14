@@ -272,6 +272,20 @@
       "expected": {
         "loadingRegex": "Đang tải|Loading"
       }
+    },
+    {
+      "id": "TC_FR05_16",
+      "srsRef": "FR-23 / FR-24",
+      "category": "GUI",
+      "executionGroup": "gui_cart_feedback",
+      "title": "Clicking 'Thêm vào giỏ' displays immediate visual feedback via header cart count badge or toast notification",
+      "input": {
+        "productName": "iPhone 15 Pro Max"
+      },
+      "expected": {
+        "expectedCartBadgeRegex": "1",
+        "toastFeedbackRegex": "Đã thêm|thành công"
+      }
     }
   ]
 }
