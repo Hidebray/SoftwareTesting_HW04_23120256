@@ -21,6 +21,9 @@ EXCLUDED_DIRS = {
     "blob-report",
     "__pycache__",
     "scratch",
+    # Exclude heavy Playwright Trace Viewer bundles from the LMS .zip to stay < 20 MB
+    # (full traces remain available on the public GitHub repository; index.html + data/*.png stay intact)
+    "trace",
 }
 EXCLUDED_FILES = {".DS_Store", "Thumbs.db", ".env", ".env.local"}
 
@@ -100,15 +103,12 @@ def build_zip() -> int:
         os.remove(ZIP_PATH)
 
     count = 0
-    with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for root, dirs, files in os.walk(BASE_DIR):
             dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS)
-            is_root = os.path.abspath(root) == BASE_DIR
             for fn in sorted(files):
-                if fn in EXCLUDED_FILES or fn.endswith((".pyc", ".pyo", ".tmp", ".log")):
-                    continue
-                # Exclude submission archive(s) at repo root only; keep Playwright trace *.zip files inside html-reports/
-                if is_root and fn.endswith(".zip"):
+                # Exclude root submission .zip and heavy Playwright trace .zip attachments (kept on GitHub)
+                if fn in EXCLUDED_FILES or fn.endswith((".zip", ".pyc", ".pyo", ".tmp", ".log")):
                     continue
                 abs_path = os.path.join(root, fn)
                 rel_path = os.path.relpath(abs_path, BASE_DIR).replace("\\", "/")
@@ -193,8 +193,9 @@ def verify_zip() -> None:
         )
 
         size_mb = os.path.getsize(ZIP_PATH) / (1024.0 * 1024.0)
+        assert size_mb < 20.0, f"Submission ZIP exceeds 20 MB limit: {size_mb:.2f} MB"
         print(f"[PASS] {ZIP_NAME} verified successfully!")
-        print(f"       Entries: {len(names)} files | Size: {size_mb:.2f} MB | CRC check: OK")
+        print(f"       Entries: {len(names)} files | Size: {size_mb:.2f} MB (< 20 MB OK) | CRC check: OK")
         print(f"       Required Mục 14 files: {len(REQUIRED_ENTRIES)}/{len(REQUIRED_ENTRIES)} PRESENT + {len(bug_imgs)} RAW bug PNGs")
         print(f"       Attributed HTML reports verified: {len(html_checks)}/{len(html_checks)} (9 core + 3 FR-05 demo)")
         print(f"       AI_Critical.md Assessment words: {prose_words} (within 200-300)")
