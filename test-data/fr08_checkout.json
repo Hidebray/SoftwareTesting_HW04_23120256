@@ -1,0 +1,362 @@
+{
+  "featureId": "FR-08",
+  "featureName": "Checkout (Web)",
+  "app": "web",
+  "route": "/checkout",
+  "srsReference": "eshop-sut/README.md (FR-08, FR-09, FR-21, FR-23)",
+  "catalog": {
+    "keychron": {
+      "name": "Bàn phím cơ Keychron Q1",
+      "price": 4000000
+    },
+    "airpods": {
+      "name": "Tai nghe AirPods Pro 2",
+      "price": 6000000
+    }
+  },
+  "coupons": {
+    "validFixed": {
+      "code": "BIGBUY",
+      "type": "fixed",
+      "discountValue": 50000,
+      "minOrderAmount": 500000
+    },
+    "expired": {
+      "code": "EXPIRED",
+      "type": "percent",
+      "discountValue": 20,
+      "minOrderAmount": 100000
+    }
+  },
+  "guiContract": {
+    "checkoutHeading": "Xác Nhận Đơn Hàng",
+    "successHeading": "Thanh toán thành công!",
+    "returnHomeButtonText": "Quay lại trang chủ",
+    "emptyCartHeading": "Giỏ hàng của bạn đang trống",
+    "sampleShippingAddress": "227 Nguyễn Văn Cừ, P4, Q5, TP.HCM"
+  },
+  "testCases": [
+    {
+      "id": "TC_FR08_01",
+      "hw02Ref": "TC_DT_FR08_01, TC_BVA_FR08_08",
+      "category": "positive",
+      "executionGroup": "positive_checkout",
+      "title": "Valid checkout with 1 product succeeds with HTTP 200 and confirmation screen (N=1)",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ]
+      },
+      "expected": {
+        "itemCount": 1,
+        "subtotal": 4000000,
+        "finalAmount": 4000000,
+        "checkoutHttpStatus": 200,
+        "apiMessageContains": "Checkout successful",
+        "successHeading": "Thanh toán thành công!",
+        "returnHomeButtonText": "Quay lại trang chủ"
+      }
+    },
+    {
+      "id": "TC_FR08_02",
+      "hw02Ref": "TC_BVA_FR08_09",
+      "category": "positive",
+      "executionGroup": "positive_checkout",
+      "title": "Valid checkout with 2 distinct products sums exact subtotal and succeeds (N=2)",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          },
+          {
+            "name": "Tai nghe AirPods Pro 2",
+            "price": 6000000,
+            "quantity": 1
+          }
+        ]
+      },
+      "expected": {
+        "itemCount": 2,
+        "subtotal": 10000000,
+        "finalAmount": 10000000,
+        "checkoutHttpStatus": 200,
+        "apiMessageContains": "Checkout successful",
+        "successHeading": "Thanh toán thành công!",
+        "returnHomeButtonText": "Quay lại trang chủ"
+      }
+    },
+    {
+      "id": "TC_FR08_03",
+      "hw02Ref": "FR-08 + FR-09",
+      "category": "positive",
+      "executionGroup": "coupon_checkout",
+      "title": "Applying valid fixed coupon BIGBUY deducts 50,000 VND and completes checkout",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "couponCode": "BIGBUY",
+        "submitCheckout": true
+      },
+      "expected": {
+        "applyCouponHttpStatus": 200,
+        "discountAmount": 50000,
+        "finalAmount": 3950000,
+        "couponSuccessContains": "Áp dụng thành công",
+        "checkoutHttpStatus": 200,
+        "couponUsageHttpStatus": 200,
+        "successHeading": "Thanh toán thành công!"
+      }
+    },
+    {
+      "id": "TC_FR08_04",
+      "hw02Ref": "TC_DT_FR08_02",
+      "category": "negative_auth",
+      "executionGroup": "guest_auth",
+      "title": "Unauthenticated guest on /checkout is rejected with HTTP 401 and alert dialog",
+      "userStrategy": "guest",
+      "input": {
+        "products": []
+      },
+      "expected": {
+        "checkoutHttpStatus": 401,
+        "apiErrorContains": "Unauthorized",
+        "dialogContains": "Lỗi khi thanh toán",
+        "urlRegex": "/checkout$",
+        "shouldHaveToken": false,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_05",
+      "hw02Ref": "TC_DT_FR08_03, TC_BVA_FR08_07",
+      "category": "bva",
+      "executionGroup": "empty_cart_bva",
+      "title": "BVA N=0: Authenticated checkout with empty cart must be blocked or rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": []
+      },
+      "expected": {
+        "itemCount": 0,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_06",
+      "hw02Ref": "TC_DT_FR08_05, TC_BVA_FR08_02",
+      "category": "bva",
+      "executionGroup": "price_tampering_bva",
+      "title": "BVA T=0: Client tampering total_amount to 0 VND must be rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "tamperedTotal": 0
+      },
+      "expected": {
+        "originalTotal": 4000000,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_07",
+      "hw02Ref": "TC_DT_FR08_06, TC_BVA_FR08_01",
+      "category": "bva",
+      "executionGroup": "price_tampering_bva",
+      "title": "BVA T=-1: Client tampering total_amount to -1 VND must be rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "tamperedTotal": -1
+      },
+      "expected": {
+        "originalTotal": 4000000,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_08",
+      "hw02Ref": "TC_DT_FR08_07, TC_BVA_FR08_03",
+      "category": "bva",
+      "executionGroup": "price_tampering_bva",
+      "title": "BVA T=1: Client tampering total_amount to 1 VND must be rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "tamperedTotal": 1
+      },
+      "expected": {
+        "originalTotal": 4000000,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_09",
+      "hw02Ref": "TC_BVA_FR08_04",
+      "category": "bva",
+      "executionGroup": "price_tampering_bva",
+      "title": "BVA T-1: Client tampering total_amount to expectedTotal - 1 must be rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "tamperedTotal": 3999999
+      },
+      "expected": {
+        "originalTotal": 4000000,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_10",
+      "hw02Ref": "TC_BVA_FR08_06",
+      "category": "bva",
+      "executionGroup": "price_tampering_bva",
+      "title": "BVA T+1: Client tampering total_amount to expectedTotal + 1 must be rejected with HTTP 400",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "tamperedTotal": 4000001
+      },
+      "expected": {
+        "originalTotal": 4000000,
+        "checkoutHttpStatus": 400,
+        "successHeadingVisible": false
+      }
+    },
+    {
+      "id": "TC_FR08_11",
+      "hw02Ref": "Edge (Coupon)",
+      "category": "negative_coupon",
+      "executionGroup": "coupon_checkout",
+      "title": "Expired coupon EXPIRED returns HTTP 400 error and preserves original total",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "couponCode": "EXPIRED",
+        "submitCheckout": false
+      },
+      "expected": {
+        "applyCouponHttpStatus": 400,
+        "couponErrorContains": "hết hạn",
+        "finalAmount": 4000000
+      }
+    },
+    {
+      "id": "TC_FR08_12",
+      "hw02Ref": "TC_GUI_FR08_01",
+      "category": "gui_security",
+      "executionGroup": "gui_readonly_total",
+      "title": "Checkout total must be read-only without an editable numeric input (FR-08)",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ]
+      },
+      "expected": {
+        "expectedEditableTotalInputCount": 0
+      }
+    },
+    {
+      "id": "TC_FR08_13",
+      "hw02Ref": "TC_GUI_FR08_02, TC_DT_FR08_04",
+      "category": "gui_data_integrity",
+      "executionGroup": "gui_shipping_address",
+      "title": "Checkout form must provide a visible shipping address input field (FR-08)",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ],
+        "sampleShippingAddress": "227 Nguyễn Văn Cừ, P4, Q5, TP.HCM"
+      },
+      "expected": {
+        "expectedShippingAddressInputCount": 1
+      }
+    },
+    {
+      "id": "TC_FR08_14",
+      "hw02Ref": "TC_GUI_FR08_03",
+      "category": "state_side_effect",
+      "executionGroup": "state_cart_cleanup",
+      "title": "Cart must be automatically cleared after successful checkout (FR-08)",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "products": [
+          {
+            "name": "Bàn phím cơ Keychron Q1",
+            "price": 4000000,
+            "quantity": 1
+          }
+        ]
+      },
+      "expected": {
+        "checkoutHttpStatus": 200,
+        "expectedCartRowsAfterCheckout": 0,
+        "expectedEmptyCartHeading": "Giỏ hàng của bạn đang trống"
+      }
+    }
+  ]
+}
