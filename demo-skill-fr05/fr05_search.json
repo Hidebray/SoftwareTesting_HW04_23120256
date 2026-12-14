@@ -1,0 +1,277 @@
+{
+  "featureId": "FR-05",
+  "featureName": "Product Listing & Search",
+  "route": "/",
+  "apiEndpoint": "/api/products",
+  "seededProducts": [
+    {
+      "id": 1,
+      "name": "iPhone 15 Pro Max",
+      "price": 30000000,
+      "categoryId": 1
+    },
+    {
+      "id": 2,
+      "name": "Samsung Galaxy S24 Ultra",
+      "price": 28000000,
+      "categoryId": 1
+    },
+    {
+      "id": 3,
+      "name": "MacBook Pro M3",
+      "price": 45000000,
+      "categoryId": 2
+    },
+    {
+      "id": 4,
+      "name": "Tai nghe AirPods Pro 2",
+      "price": 6000000,
+      "categoryId": 3
+    },
+    {
+      "id": 5,
+      "name": "Bàn phím cơ Keychron Q1",
+      "price": 4000000,
+      "categoryId": 3
+    }
+  ],
+  "testCases": [
+    {
+      "id": "TC_FR05_01",
+      "srsRef": "FR-05 / FR-21",
+      "category": "Positive",
+      "executionGroup": "initial_listing",
+      "title": "Initial home page loads all 5 seeded products in grid with HTTP 200 and clean guest storage",
+      "input": {
+        "route": "/"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "urlRegex": "^http://localhost:5173/?$",
+        "expectedHeading": "Danh sách sản phẩm",
+        "expectedCount": 5,
+        "expectedProductNames": [
+          "iPhone 15 Pro Max",
+          "Samsung Galaxy S24 Ultra",
+          "MacBook Pro M3",
+          "Tai nghe AirPods Pro 2",
+          "Bàn phím cơ Keychron Q1"
+        ],
+        "guestTokenMustBeNull": true
+      }
+    },
+    {
+      "id": "TC_FR05_02",
+      "srsRef": "FR-05",
+      "category": "Positive",
+      "executionGroup": "search_positive",
+      "title": "Exact product name search returns the single matching product card",
+      "input": {
+        "keyword": "iPhone 15 Pro Max"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 1,
+        "expectedProductNames": ["iPhone 15 Pro Max"],
+        "searchFeedbackContains": "iPhone 15 Pro Max"
+      }
+    },
+    {
+      "id": "TC_FR05_03",
+      "srsRef": "FR-05",
+      "category": "Positive",
+      "executionGroup": "search_positive",
+      "title": "Case-insensitive partial keyword 'pro' returns all 3 matching products",
+      "input": {
+        "keyword": "pro"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 3,
+        "expectedProductNames": [
+          "iPhone 15 Pro Max",
+          "MacBook Pro M3",
+          "Tai nghe AirPods Pro 2"
+        ],
+        "searchFeedbackContains": "pro"
+      }
+    },
+    {
+      "id": "TC_FR05_04",
+      "srsRef": "FR-05",
+      "category": "Positive",
+      "executionGroup": "search_positive",
+      "title": "Lowercase single-match partial keyword 'macbook' returns MacBook Pro M3",
+      "input": {
+        "keyword": "macbook"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 1,
+        "expectedProductNames": ["MacBook Pro M3"],
+        "searchFeedbackContains": "macbook"
+      }
+    },
+    {
+      "id": "TC_FR05_05",
+      "srsRef": "FR-05",
+      "category": "BVA",
+      "executionGroup": "search_reset",
+      "title": "Clearing search input to empty string and submitting restores full 5-product catalog",
+      "input": {
+        "initialKeyword": "Samsung",
+        "resetKeyword": ""
+      },
+      "expected": {
+        "httpStatus": 200,
+        "filteredCount": 1,
+        "restoredCount": 5
+      }
+    },
+    {
+      "id": "TC_FR05_06",
+      "srsRef": "FR-05 / FR-06",
+      "category": "Positive",
+      "executionGroup": "product_navigation",
+      "title": "Clicking 'Xem chi tiết' on product card navigates to /product/:id with matching product name",
+      "input": {
+        "productId": 1,
+        "productName": "iPhone 15 Pro Max"
+      },
+      "expected": {
+        "urlRegex": "/product/1$",
+        "detailHeading": "iPhone 15 Pro Max"
+      }
+    },
+    {
+      "id": "TC_FR05_07",
+      "srsRef": "FR-05 / FR-07",
+      "category": "Positive",
+      "executionGroup": "add_to_cart_flow",
+      "title": "Clicking 'Thêm vào giỏ' on product card adds selected product to cart",
+      "input": {
+        "productName": "Bàn phím cơ Keychron Q1"
+      },
+      "expected": {
+        "cartUrlRegex": "/cart$",
+        "cartContainsProduct": "Bàn phím cơ Keychron Q1"
+      }
+    },
+    {
+      "id": "TC_FR05_08",
+      "srsRef": "FR-05 / FR-24",
+      "category": "Negative",
+      "executionGroup": "empty_state",
+      "title": "Non-matching search keyword returns 0 products and displays a friendly empty-state message",
+      "input": {
+        "keyword": "KhongTonTaiXYZ999"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 0,
+        "emptyStateRegex": "Không tìm thấy|Không có sản phẩm|No products found"
+      }
+    },
+    {
+      "id": "TC_FR05_09",
+      "srsRef": "FR-05 / SEC-04",
+      "category": "Security",
+      "executionGroup": "security_xss",
+      "title": "Search keyword containing HTML/XSS payload must be safely escaped without DOM injection or script execution",
+      "input": {
+        "keyword": "<img src=\"x\" id=\"xss-probe\" onerror=\"window.__fr05XssExecuted=true\">"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "injectedSelector": "#xss-probe",
+        "mustNotExecuteScript": true,
+        "mustNotTriggerDialog": true
+      }
+    },
+    {
+      "id": "TC_FR05_10",
+      "srsRef": "FR-05 / SEC-05",
+      "category": "Security",
+      "executionGroup": "security_sqli_tautology",
+      "title": "SQL injection tautology payload must be treated as literal search text returning 0 products",
+      "input": {
+        "keyword": "' OR '1'='1"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 0
+      }
+    },
+    {
+      "id": "TC_FR05_11",
+      "srsRef": "FR-05 / SEC-05",
+      "category": "Security",
+      "executionGroup": "security_sqli_quote",
+      "title": "Single-quote search input must safely return HTTP 200 empty array without HTTP 500 or raw SQLite error leak",
+      "input": {
+        "keyword": "'"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "expectedCount": 0,
+        "forbiddenErrorText": "Database Error"
+      }
+    },
+    {
+      "id": "TC_FR05_12",
+      "srsRef": "FR-05 / FR-24",
+      "category": "GUI",
+      "executionGroup": "gui_image_alt",
+      "title": "All product card images render with positive geometry and non-empty descriptive alt text",
+      "input": {
+        "expectedCount": 5
+      },
+      "expected": {
+        "minWidth": 100,
+        "minHeight": 100,
+        "requireNonEmptyAlt": true
+      }
+    },
+    {
+      "id": "TC_FR05_13",
+      "srsRef": "FR-05 / FR-21",
+      "category": "GUI",
+      "executionGroup": "gui_currency",
+      "title": "Product card prices format with thousands separators and '₫' currency symbol instead of 'VND'",
+      "input": {
+        "expectedCount": 5
+      },
+      "expected": {
+        "currencyRegex": "^[\\d,.]+\\s*₫$",
+        "forbiddenUnit": "VND"
+      }
+    },
+    {
+      "id": "TC_FR05_14",
+      "srsRef": "FR-05 / FR-21",
+      "category": "GUI",
+      "executionGroup": "gui_single_h1",
+      "title": "Home page contains strictly one <h1> heading landmark describing the page",
+      "input": {
+        "route": "/"
+      },
+      "expected": {
+        "expectedH1Count": 1,
+        "expectedH1Text": "Danh sách sản phẩm"
+      }
+    },
+    {
+      "id": "TC_FR05_15",
+      "srsRef": "FR-05",
+      "category": "GUI",
+      "executionGroup": "gui_loading_state",
+      "title": "Home page displays a visible loading indicator while GET /api/products is in flight",
+      "input": {
+        "artificialDelayMs": 1200
+      },
+      "expected": {
+        "loadingRegex": "Đang tải|Loading"
+      }
+    }
+  ]
+}

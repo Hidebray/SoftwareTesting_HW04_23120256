@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "mode": "raw",
+  "config": "D:\\Project\\Software Testing\\Homework\\Week04\\agent-skill\\run_config.demo_fr05.yaml",
+  "root": "D:\\Project\\Software Testing\\Homework\\Week04",
+  "browser_config": {
+    "file": "playwright.config.ts",
+    "status": "PASS",
+    "found": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "required": [
+      "chromium",
+      "firefox",
+      "webkit"
+    ],
+    "violations": []
+  },
+  "features": [
+    {
+      "feature_id": "FR-05",
+      "spec_file": "demo-skill-fr05/fr05_search.raw.spec.ts",
+      "data_file": "demo-skill-fr05/fr05_search.json",
+      "tc_count": 15,
+      "min_cases_required": 12,
+      "ddt_external_ok": true,
+      "assertion_patterns": [
+        "visibility_text",
+        "url_attr_html5",
+        "count_state_geometry",
+        "storage_dialog",
+        "network_api"
+      ],
+      "min_patterns_required": 3,
+      "antipattern_count": 0,
+      "status": "PASS",
+      "violations": [],
+      "tc_breakdown": {
+        "static_tests": 11,
+        "ddt_tests": 4,
+        "total_tests": 15,
+        "ddt_loops": [
+          {
+            "iterable": "fr05Data.testCases.filter((c) => c.executionGroup === 'initial_listing')",
+            "resolved_rows": 1,
+            "tests_per_row": 1
+          },
+          {
+            "iterable": "fr05Data.testCases.filter((c) => c.executionGroup === 'search_positive')",
+            "resolved_rows": 3,
+            "tests_per_row": 1
+          }
+        ]
+      }
+    }
+  ],
+  "gap_list": []
+}
