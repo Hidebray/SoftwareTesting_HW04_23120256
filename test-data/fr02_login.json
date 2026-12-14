@@ -1,0 +1,288 @@
+{
+  "featureId": "FR-02",
+  "featureName": "Login and Account Lockout",
+  "app": "web",
+  "route": "/login",
+  "srsReference": "eshop-sut/README.md (FR-02, FR-21, FR-22)",
+  "seededCredentials": {
+    "validUser": {
+      "email": "test@eshop.com",
+      "password": "Test1234!",
+      "name": "Test User",
+      "role": "user"
+    }
+  },
+  "lockoutPolicy": {
+    "maxFailedAttemptsBeforeLock": 3,
+    "attemptIncrementPerFailure": 1,
+    "lockoutDurationSeconds": 30,
+    "unlockBoundaryWaitSeconds": 31
+  },
+  "guiContract": {
+    "expectedHeading": "Đăng nhập",
+    "expectedEmailLabel": "Email",
+    "expectedEmailInputType": "email",
+    "expectedPasswordLabel": "Mật khẩu",
+    "expectedPasswordInputType": "password",
+    "expectedPasswordMinLength": 8,
+    "expectedSubmitButtonText": "Đăng nhập",
+    "expectedErrorAboveSubmit": true
+  },
+  "testCases": [
+    {
+      "id": "TC_FR02_01",
+      "hw02Ref": "TC_DT_FR02_01",
+      "category": "positive",
+      "executionGroup": "credential_auth",
+      "title": "Valid login succeeds, redirects to home, and persists JWT token",
+      "userStrategy": "seeded",
+      "input": {
+        "email": "test@eshop.com",
+        "password": "Test1234!"
+      },
+      "expected": {
+        "httpStatus": 200,
+        "urlRegex": "/$",
+        "shouldHaveToken": true,
+        "headerGreeting": "Chào, Test User",
+        "shouldShowError": false
+      }
+    },
+    {
+      "id": "TC_FR02_02",
+      "hw02Ref": "TC_DT_FR02_02",
+      "category": "negative",
+      "executionGroup": "credential_auth",
+      "title": "Unregistered email is rejected with HTTP 401 and generic error",
+      "userStrategy": "unregistered",
+      "input": {
+        "email": "unknown@eshop.com",
+        "password": "Test1234!"
+      },
+      "expected": {
+        "httpStatus": 401,
+        "urlRegex": "/login$",
+        "shouldHaveToken": false,
+        "shouldShowError": true,
+        "apiErrorContains": "Invalid email or password"
+      }
+    },
+    {
+      "id": "TC_FR02_03",
+      "hw02Ref": "TC_DT_FR02_03",
+      "category": "negative",
+      "executionGroup": "credential_auth",
+      "title": "Single wrong password returns HTTP 401 and keeps isolated account unlocked",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "wrongPassword": "WrongPass999!"
+      },
+      "expected": {
+        "httpStatus": 401,
+        "urlRegex": "/login$",
+        "shouldHaveToken": false,
+        "shouldShowError": true,
+        "apiErrorContains": "Invalid email or password",
+        "shouldBeLockedAfter": false
+      }
+    },
+    {
+      "id": "TC_FR02_04",
+      "hw02Ref": "TC_DT_FR02_04",
+      "category": "negative",
+      "executionGroup": "html5_required",
+      "title": "Empty email field is blocked by HTML5 required validation",
+      "userStrategy": "none",
+      "input": {
+        "email": "",
+        "password": "Test1234!",
+        "targetField": "email"
+      },
+      "expected": {
+        "blockedByClientValidation": true,
+        "validityFlag": "valueMissing",
+        "expectedValidityState": true,
+        "urlRegex": "/login$",
+        "shouldHaveToken": false
+      }
+    },
+    {
+      "id": "TC_FR02_05",
+      "hw02Ref": "TC_DT_FR02_05",
+      "category": "negative",
+      "executionGroup": "html5_required",
+      "title": "Empty password field is blocked by HTML5 required validation",
+      "userStrategy": "none",
+      "input": {
+        "email": "test@eshop.com",
+        "password": "",
+        "targetField": "password"
+      },
+      "expected": {
+        "blockedByClientValidation": true,
+        "validityFlag": "valueMissing",
+        "expectedValidityState": true,
+        "urlRegex": "/login$",
+        "shouldHaveToken": false
+      }
+    },
+    {
+      "id": "TC_FR02_06",
+      "hw02Ref": "TC_DT_FR02_06",
+      "category": "negative",
+      "executionGroup": "html5_email_format",
+      "title": "Email without '@' is rejected by HTML5 type=email validation (FR-02/FR-22)",
+      "userStrategy": "none",
+      "input": {
+        "email": "testeshop.com",
+        "password": "Test1234!"
+      },
+      "expected": {
+        "expectedInputType": "email",
+        "blockedByClientValidation": true,
+        "validityFlag": "typeMismatch",
+        "expectedValidityState": true,
+        "urlRegex": "/login$"
+      }
+    },
+    {
+      "id": "TC_FR02_07",
+      "hw02Ref": "EMAIL_IEP_03",
+      "category": "edge",
+      "executionGroup": "html5_email_format",
+      "title": "Email missing domain after '@' is rejected by HTML5 type=email validation",
+      "userStrategy": "none",
+      "input": {
+        "email": "test@",
+        "password": "Test1234!"
+      },
+      "expected": {
+        "expectedInputType": "email",
+        "blockedByClientValidation": true,
+        "validityFlag": "typeMismatch",
+        "expectedValidityState": true,
+        "urlRegex": "/login$"
+      }
+    },
+    {
+      "id": "TC_FR02_08",
+      "hw02Ref": "TC_BVA_FR02_02",
+      "category": "bva",
+      "executionGroup": "lockout_bva_n2",
+      "title": "BVA N=2: Two consecutive wrong passwords do not trigger lockout; 3rd valid login succeeds",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "wrongAttemptsBeforeValid": 2,
+        "wrongPassword": "WrongPass999!"
+      },
+      "expected": {
+        "wrongAttemptHttpStatus": 401,
+        "finalValidLoginHttpStatus": 200,
+        "urlRegex": "/$",
+        "shouldHaveToken": true
+      }
+    },
+    {
+      "id": "TC_FR02_09",
+      "hw02Ref": "TC_BVA_FR02_03/04, TC_DT_FR02_07",
+      "category": "bva",
+      "executionGroup": "lockout_bva_n3",
+      "title": "BVA N>=3: Locked account rejects even correct credentials with HTTP 403 and no token",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "wrongAttemptsToTriggerLock": 3,
+        "wrongPassword": "WrongPass999!"
+      },
+      "expected": {
+        "lockedHttpStatus": 403,
+        "apiErrorContains": "khóa",
+        "urlRegex": "/login$",
+        "shouldHaveToken": false,
+        "shouldShowError": true
+      }
+    },
+    {
+      "id": "TC_FR02_10",
+      "hw02Ref": "TC_BVA_FR02_07",
+      "category": "bva",
+      "executionGroup": "lockout_bva_unlock_31s",
+      "title": "BVA T=31s: Locked account automatically unlocks after 30s SRS cooldown",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "wrongAttemptsToTriggerLock": 3,
+        "wrongPassword": "WrongPass999!",
+        "waitSecondsAfterLock": 31
+      },
+      "expected": {
+        "lockedHttpStatusBeforeWait": 403,
+        "unlockedHttpStatusAfterWait": 200,
+        "urlRegex": "/$",
+        "shouldHaveToken": true
+      }
+    },
+    {
+      "id": "TC_FR02_11",
+      "hw02Ref": "TC_BVA_FR02_08/09",
+      "category": "bva",
+      "executionGroup": "password_length_bva",
+      "title": "BVA L=7 vs L=8: Password under 8 characters is rejected by client minLength validation",
+      "userStrategy": "fresh_api_user",
+      "input": {
+        "belowBoundaryPassword": "Pass12!",
+        "belowBoundaryLength": 7,
+        "onBoundaryPassword": "Pass123!",
+        "onBoundaryLength": 8
+      },
+      "expected": {
+        "expectedMinLengthAttribute": "8",
+        "belowBoundaryTooShort": true,
+        "onBoundaryTooShort": false
+      }
+    },
+    {
+      "id": "TC_FR02_12",
+      "hw02Ref": "TC_GUI_FR02_02",
+      "category": "gui_security",
+      "executionGroup": "gui_password_mask",
+      "title": "Password input uses type='password' to mask sensitive characters (FR-22)",
+      "userStrategy": "none",
+      "input": {
+        "samplePassword": "MySecretPassword123!"
+      },
+      "expected": {
+        "expectedPasswordInputType": "password"
+      }
+    },
+    {
+      "id": "TC_FR02_13",
+      "hw02Ref": "TC_GUI_FR02_01/04",
+      "category": "gui",
+      "executionGroup": "gui_labels",
+      "title": "Login form enforces Vietnamese heading 'Đăng nhập', label 'Email', and button 'Đăng nhập' (FR-21/FR-22)",
+      "userStrategy": "none",
+      "input": {},
+      "expected": {
+        "expectedHeading": "Đăng nhập",
+        "expectedEmailLabel": "Email",
+        "expectedSubmitButtonText": "Đăng nhập"
+      }
+    },
+    {
+      "id": "TC_FR02_14",
+      "hw02Ref": "TC_GUI_FR02_05",
+      "category": "gui_layout",
+      "executionGroup": "gui_error_position",
+      "title": "Error banner renders above the submit button on failed login (FR-22)",
+      "userStrategy": "unregistered",
+      "input": {
+        "email": "unknown-layout@eshop.com",
+        "password": "WrongPass999!"
+      },
+      "expected": {
+        "httpStatus": 401,
+        "shouldShowError": true,
+        "errorMustBeAboveSubmitButton": true
+      }
+    }
+  ]
+}
