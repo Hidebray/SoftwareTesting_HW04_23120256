@@ -150,9 +150,11 @@ test.describe('FR-08: Checkout (Web)', () => {
 
       if (tc.expected.applyCouponHttpStatus === 200) {
         const applyBody = (await applyResp.json()) as {
+          coupon_id?: number;
           discount_amount?: number;
           final_amount?: number;
         };
+        expect(typeof applyBody.coupon_id).toBe('number');
         expect(applyBody.discount_amount).toBe(tc.expected.discountAmount);
         expect(applyBody.final_amount).toBe(tc.expected.finalAmount);
 
@@ -178,11 +180,26 @@ test.describe('FR-08: Checkout (Web)', () => {
             ),
             checkoutPage.confirmCheckoutButton.click(),
           ]);
+
+          const checkoutPayload = checkoutResp.request().postDataJSON() as CheckoutRequestPayload;
+          expect(checkoutPayload.total_amount).toBe(tc.expected.finalAmount);
+          expect(checkoutPayload.coupon_id).toBe(applyBody.coupon_id);
+          expect(checkoutPayload.items).toHaveLength(tc.input.products.length);
+
+          const usagePayload = usageResp.request().postDataJSON() as { coupon_id?: number };
+          expect(usagePayload.coupon_id).toBe(applyBody.coupon_id);
+
           expect(checkoutResp.status()).toBe(tc.expected.checkoutHttpStatus);
+          const checkoutBody = (await checkoutResp.json()) as { orderId?: number };
+          expect(typeof checkoutBody.orderId).toBe('number');
           expect(usageResp.status()).toBe(tc.expected.couponUsageHttpStatus);
           await expect(checkoutPage.successHeading).toBeVisible();
         }
       } else {
+        const applyErrorBody = (await applyResp.json()) as { error?: string };
+        if (tc.expected.couponErrorContains) {
+          expect(applyErrorBody.error ?? '').toContain(tc.expected.couponErrorContains);
+        }
         await expect(checkoutPage.couponErrorText).toBeVisible();
         if (tc.expected.couponErrorContains) {
           await expect(checkoutPage.couponErrorText).toContainText(tc.expected.couponErrorContains);
@@ -376,13 +393,26 @@ test.describe('FR-08: Checkout (Web)', () => {
 
     const response = await checkoutPage.submitCheckoutAndWaitForResponse();
     expect(response.status()).toBe(tc.expected.checkoutHttpStatus);
+    const checkoutBody = (await response.json()) as { orderId?: number };
+    expect(typeof checkoutBody.orderId).toBe('number');
     await expect(checkoutPage.successHeading).toBeVisible();
 
     // Navigate back to Cart via SPA header link (without reloading) to inspect CartContext
     await checkoutPage.navigateToCartViaHeader();
-    await expect(checkoutPage.cartTableRows).toHaveCount(
-      tc.expected.expectedCartRowsAfterCheckout ?? 0,
-    );
-    await expect(checkoutPage.emptyCartHeading).toBeVisible();
+    await expect(page).toHaveURL(/\/cart$/);
+
+    // SRS FR-08: Cart must be cleared automatically after successful checkout (BUG_FR08_03)
+    await expect
+      .soft(
+        checkoutPage.cartTableRows,
+        'SRS FR-08: Cart table must have 0 rows after successful checkout (clearCart() missing)',
+      )
+      .toHaveCount(tc.expected.expectedCartRowsAfterCheckout ?? 0);
+    await expect
+      .soft(
+        checkoutPage.emptyCartHeading,
+        'SRS FR-08: Empty cart heading must be displayed after successful checkout',
+      )
+      .toBeVisible();
   });
 });
