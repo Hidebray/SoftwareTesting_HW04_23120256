@@ -3,10 +3,12 @@ HW04 - Automation Testing (EShop SUT) — Git Commit Log
 Student : Tran Dai Hiep (MSSV: 23120256)
 Repo    : https://github.com/Hidebray/SoftwareTesting_HW04_23120256
 Branch  : main
-Summary : 20 total commits | 12 commits modifying *.spec.ts (>= 8 required)
+Summary : 22 total commits | 12 commits modifying *.spec.ts (>= 8 required)
 ================================================================================
 
 --- COMPACT SUMMARY (git log --oneline) ---
+5b1000e chore(package): exclude heavy Playwright trace bundles from LMS zip to stay under 20MB
+1f4cac2 docs(git): refresh git-commit-log.txt with final packaging commit
 d4e3d82 chore(package): add submission packaging script and ignore root submission zip
 0713965 docs(git): export full Git commit log (git-commit-log.txt)
 6cfe531 docs(final): add 9-run HTML reports, main/bug reports (MD+PDF), GitHub Issues proofs, AI audit/critique, and README
@@ -43,6 +45,24 @@ ef80b2e fix(fr02): fix fragile selectors, weak assertions, and error-position ch
 743e5e6 test(fr02): add raw AI-generated draft spec and external JSON test data for FR-02
 
 --- DETAILED COMMIT HISTORY (git log --stat --date=iso) ---
+commit 5b1000e040e0d2c27dbe472b2014ad97c2d03bdd
+Author: Hidebray <daihiep10092005@gmail.com>
+Date:   2026-12-14 12:15:49 +0700
+
+    chore(package): exclude heavy Playwright trace bundles from LMS zip to stay under 20MB
+
+ scripts/package_submission.py | 15 ++++++++-------
+ 1 file changed, 8 insertions(+), 7 deletions(-)
+
+commit 1f4cac21ad40b12df5dd57ec48e4b74d56750ea4
+Author: Hidebray <daihiep10092005@gmail.com>
+Date:   2026-12-14 12:10:43 +0700
+
+    docs(git): refresh git-commit-log.txt with final packaging commit
+
+ git-commit-log.txt | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
 commit d4e3d823c35021372c06e5ee48b7431163842233
 Author: Hidebray <daihiep10092005@gmail.com>
 Date:   2026-12-14 12:10:42 +0700
