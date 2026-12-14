@@ -124,6 +124,7 @@
       },
       "expected": {
         "httpStatus": 200,
+        "resetAllowedStatuses": [200, 304],
         "filteredCount": 1,
         "restoredCount": 5
       }

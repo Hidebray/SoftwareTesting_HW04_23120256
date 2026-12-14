@@ -26,6 +26,7 @@ interface Fr05TestCase {
     expectedProductNames?: string[];
     guestTokenMustBeNull?: boolean;
     searchFeedbackContains?: string;
+    resetAllowedStatuses?: number[];
     filteredCount?: number;
     restoredCount?: number;
     detailHeading?: string;
@@ -146,7 +147,9 @@ test.describe('FR-05: Product Listing & Search (Human-Reviewed Final Suite)', ()
     await expect(searchPage.productCards).toHaveCount(tc.expected.filteredCount ?? 1);
 
     const resetRes = await searchPage.searchAndWaitForResponse(tc.input.resetKeyword ?? '');
-    expect(resetRes.status()).toBe(tc.expected.httpStatus);
+    // Firefox and WebKit send If-None-Match on the repeated identical GET /api/products?search=
+    // URL and legitimately receive HTTP 304 Not Modified from Express ETag revalidation.
+    expect(tc.expected.resetAllowedStatuses ?? [200, 304]).toContain(resetRes.status());
     await expect(searchPage.searchInput).toHaveValue('');
     await expect(searchPage.productCards).toHaveCount(tc.expected.restoredCount ?? 5);
     await expect(searchPage.searchFeedbackBanner).toHaveCount(0);
