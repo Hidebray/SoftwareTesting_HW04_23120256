@@ -1,4 +1,4 @@
-import type { Locator, Page, Response } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 export const ADMIN_BASE_URL = process.env.ADMIN_BASE_URL || 'http://localhost:5174';
 
@@ -12,22 +12,23 @@ export function normalizeWhitespace(rawText: string): string {
 
 /**
  * Extracts the integer VND value from locale-formatted currency text
- * (e.g., "300.000 ₫", "300,000 ₫", "0 ₫").
+ * (e.g., "300.000 ₫", "300,000 ₫", "300 000 ₫", "0 ₫").
  */
 export function parseAdminCurrencyVnd(rawText: string): number {
   const normalized = normalizeWhitespace(rawText);
-  const match = normalized.match(/-?[\d.,]+/);
+  const match = normalized.match(/-?\d(?:[\d., ]*\d)?/);
   if (!match) {
     return Number.NaN;
   }
-  const digitsOnly = match[0].replace(/[.,]/g, '');
+  const digitsOnly = match[0].replace(/[., ]/g, '');
   return Number.parseInt(digitsOnly, 10);
 }
 
 /**
  * Page Object Model for FR-13: Dashboard (Web Admin) at http://localhost:5174/.
- * Encapsulates navigation, semantic/structural locators, and actions while keeping
- * business & SRS assertions strictly inside `.spec.ts`.
+ * Encapsulates navigation, semantic/structural locators, React state hydration sync,
+ * and safe native dialog handling while keeping business & SRS assertions strictly
+ * inside `.spec.ts`.
  */
 export class AdminDashboardPage {
   readonly page: Page;
@@ -104,14 +105,27 @@ export class AdminDashboardPage {
   }
 
   /**
-   * Submits the Admin login form and awaits both POST /api/login and GET /api/admin/orders
-   * for a valid admin login.
+   * Synchronizes with React's `setOrders(orderRes.data)` commit after GET /api/admin/orders
+   * resolves, preventing WebKit/Firefox from reading stale initial "0" / "0 ₫" KPI DOM values.
    */
-  async loginAsAdminViaUi(
+  private async waitForOrdersHydrated(ordersResponse: Response): Promise<void> {
+    if (!ordersResponse.ok()) {
+      return;
+    }
+    const payload = (await ordersResponse.json()) as unknown;
+    if (Array.isArray(payload)) {
+      await expect(this.totalOrdersValue).toHaveText(String(payload.length));
+    }
+  }
+
+  /**
+   * Submits an already-open Admin login form (without redundant goto()) and waits for
+   * POST /api/login, GET /api/admin/orders, Dashboard visibility, and React orders hydration.
+   */
+  async submitAdminLogin(
     email: string,
     password: string,
   ): Promise<{ loginResponse: Response; ordersResponse: Response }> {
-    await this.goto();
     await this.fillLoginForm(email, password);
 
     const [loginResponse, ordersResponse] = await Promise.all([
@@ -125,12 +139,48 @@ export class AdminDashboardPage {
     ]);
 
     await this.dashboardHeading.waitFor({ state: 'visible' });
+    await this.waitForOrdersHydrated(ordersResponse);
     return { loginResponse, ordersResponse };
   }
 
   /**
+   * Navigates to Admin Portal and submits valid admin credentials.
+   */
+  async loginAsAdminViaUi(
+    email: string,
+    password: string,
+  ): Promise<{ loginResponse: Response; ordersResponse: Response }> {
+    await this.goto();
+    return this.submitAdminLogin(email, password);
+  }
+
+  /**
+   * Submits the Admin login form when a native window.alert() dialog is expected.
+   * Captures the message and accepts the dialog BEFORE returning so failing spec
+   * assertions can never leave a blocking modal alert open on Firefox/WebKit.
+   */
+  async submitLoginExpectingDialog(
+    email: string,
+    password: string,
+  ): Promise<{ loginResponse: Response; dialogMessage: string }> {
+    await this.fillLoginForm(email, password);
+
+    const [loginResponse, dialog] = await Promise.all([
+      this.page.waitForResponse(
+        (res) => res.url().includes('/api/login') && res.request().method() === 'POST',
+      ),
+      this.page.waitForEvent('dialog'),
+      this.loginButton.click(),
+    ]);
+
+    const dialogMessage = dialog.message();
+    await dialog.accept();
+    return { loginResponse, dialogMessage };
+  }
+
+  /**
    * Navigates to the admin origin first (WebKit-safe localStorage access),
-   * injects adminToken, reloads, and waits for GET /api/admin/orders.
+   * injects adminToken, reloads, and waits for the first Admin API response.
    */
   async openWithInjectedToken(token: string): Promise<Response> {
     await this.goto();
@@ -138,7 +188,7 @@ export class AdminDashboardPage {
       window.localStorage.setItem('adminToken', jwt);
     }, token);
 
-    const [ordersResponse] = await Promise.all([
+    const [apiResponse] = await Promise.all([
       this.page.waitForResponse(
         (res) =>
           (res.url().includes('/api/admin/orders') || res.url().includes('/api/admin/users')) &&
@@ -147,11 +197,11 @@ export class AdminDashboardPage {
       this.page.reload({ waitUntil: 'domcontentloaded' }),
     ]);
 
-    return ordersResponse;
+    return apiResponse;
   }
 
   /**
-   * Authenticates directly with a valid admin JWT and waits for Dashboard + orders fetch.
+   * Authenticates directly with a valid admin JWT and waits for Dashboard + React orders hydration.
    */
   async openDashboardAuthenticated(adminToken: string): Promise<Response> {
     await this.goto();
@@ -167,12 +217,13 @@ export class AdminDashboardPage {
     ]);
 
     await this.dashboardHeading.waitFor({ state: 'visible' });
+    await this.waitForOrdersHydrated(ordersResponse);
     return ordersResponse;
   }
 
   /**
-   * Reloads the Admin Portal and waits for GET /api/admin/orders so Dashboard KPIs reflect
-   * the latest SQLite database state.
+   * Reloads the Admin Portal and waits for GET /api/admin/orders + React orders hydration
+   * so Dashboard KPIs reflect the latest SQLite database state.
    */
   async reloadDashboard(): Promise<Response> {
     const [ordersResponse] = await Promise.all([
@@ -183,6 +234,7 @@ export class AdminDashboardPage {
     ]);
 
     await this.dashboardHeading.waitFor({ state: 'visible' });
+    await this.waitForOrdersHydrated(ordersResponse);
     return ordersResponse;
   }
 
