@@ -67,9 +67,24 @@ export class CheckoutPage {
     this.checkoutHeading = page.getByRole('heading', { name: /Xác Nhận Đơn Hàng/i });
     this.summaryItems = this.checkoutCard.locator('ul > li');
     this.editableTotalInput = this.checkoutCard.locator('input[type="number"]');
-    this.shippingAddressInputs = this.checkoutCard.locator(
-      'input[name*="address" i], textarea[name*="address" i], input[placeholder*="địa chỉ" i], textarea[placeholder*="địa chỉ" i]',
-    );
+    this.shippingAddressInputs = this.checkoutCard
+      .locator(
+        [
+          'input[name*="address" i]',
+          'textarea[name*="address" i]',
+          'input[id*="address" i]',
+          'textarea[id*="address" i]',
+          'input[placeholder*="địa chỉ" i]',
+          'textarea[placeholder*="địa chỉ" i]',
+          'input[placeholder*="address" i]',
+          'textarea[placeholder*="address" i]',
+          'input[aria-label*="địa chỉ" i]',
+          'textarea[aria-label*="địa chỉ" i]',
+          'input[aria-label*="address" i]',
+          'textarea[aria-label*="address" i]',
+        ].join(', '),
+      )
+      .or(this.checkoutCard.getByLabel(/địa chỉ|address/i));
     this.couponSection = this.checkoutCard.locator('div.bg-gray-50');
     this.couponInput = page.getByPlaceholder('Nhập mã giảm giá...');
     this.applyCouponButton = page.getByRole('button', { name: /Áp dụng/i });
@@ -109,11 +124,34 @@ export class CheckoutPage {
   }
 
   /**
-   * Navigates to /cart via React Router header link so in-memory CartContext is preserved.
+   * Navigates directly to /checkout (WebKit-safe origin access), injects the JWT
+   * token, reloads /checkout once, and waits until AuthContext hydrates the user
+   * greeting in the header alongside the checkout heading. Avoids a redundant
+   * Home page load when testing empty-cart (N=0) checkout flows.
+   */
+  async authenticateAndOpenDirectCheckout(
+    token: string,
+    expectedUserName: string,
+  ): Promise<void> {
+    await this.page.goto('/checkout', { waitUntil: 'domcontentloaded' });
+    await this.page.evaluate((jwt) => {
+      window.localStorage.setItem('token', jwt);
+    }, token);
+    await this.page.reload({ waitUntil: 'domcontentloaded' });
+    await this.header.getByText(`Chào, ${expectedUserName}`, { exact: false }).waitFor({
+      state: 'visible',
+    });
+    await this.checkoutHeading.waitFor({ state: 'visible' });
+  }
+
+  /**
+   * Navigates to /cart via React Router header link so in-memory CartContext is preserved,
+   * and waits until either the populated Cart heading or Empty Cart heading renders.
    */
   async navigateToCartViaHeader(): Promise<void> {
     await this.headerCartLink.click();
     await this.page.waitForURL(/\/cart$/);
+    await this.cartHeading.or(this.emptyCartHeading).waitFor({ state: 'visible' });
   }
 
   /**
@@ -129,18 +167,18 @@ export class CheckoutPage {
   /**
    * End-to-end authenticated checkout preparation:
    * - If productNames is non-empty: adds each item on Home -> Cart -> Checkout (SPA).
-   * - If productNames is empty: hydrates auth on Home then navigates directly to /checkout.
+   * - If productNames is empty: hydrates auth directly on /checkout with zero redundant Home load.
    */
   async prepareAuthenticatedCheckout(
     token: string,
     userName: string,
     productNames: string[],
   ): Promise<void> {
-    await this.authenticateAndOpenHome(token, userName);
     if (productNames.length === 0) {
-      await this.gotoDirectCheckout();
+      await this.authenticateAndOpenDirectCheckout(token, userName);
       return;
     }
+    await this.authenticateAndOpenHome(token, userName);
     for (const name of productNames) {
       await this.addProductFromHome(name);
     }
@@ -183,22 +221,33 @@ export class CheckoutPage {
 
   /**
    * Submits checkout when a native browser alert dialog is expected (e.g., HTTP 401/400).
-   * Registers both dialog and response listeners before clicking to prevent WebKit/Firefox hangs.
+   * Attaches a `page.once('dialog')` handler that immediately accepts the dialog and coordinates
+   * response, dialog resolution, and click inside Promise.all to prevent Chromium/WebKit deadlocks.
    */
   async submitCheckoutExpectingDialogAndResponse(): Promise<{
     response: Response;
     dialogMessage: string;
   }> {
-    const dialogPromise = this.page.waitForEvent('dialog');
-    const responsePromise = this.page.waitForResponse(
-      (res) => res.url().includes('/api/checkout') && res.request().method() === 'POST',
-    );
+    const dialogHandled = new Promise<string>((resolve, reject) => {
+      this.page.once('dialog', async (dialog) => {
+        try {
+          const message = dialog.message();
+          await dialog.accept();
+          resolve(message);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    });
 
-    await this.confirmCheckoutButton.click();
+    const [response, dialogMessage] = await Promise.all([
+      this.page.waitForResponse(
+        (res) => res.url().includes('/api/checkout') && res.request().method() === 'POST',
+      ),
+      dialogHandled,
+      this.confirmCheckoutButton.click(),
+    ]);
 
-    const [response, dialog] = await Promise.all([responsePromise, dialogPromise]);
-    const dialogMessage = dialog.message();
-    await dialog.accept();
     return { response, dialogMessage };
   }
 
