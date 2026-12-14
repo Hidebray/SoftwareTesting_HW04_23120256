@@ -19,6 +19,9 @@ Thumbs.db
 __pycache__/
 *.pyc
 
+# Submission archive at repo root (do not ignore Playwright trace *.zip inside html-reports/)
+/23120256_HW04_*.zip
+
 # IMPORTANT: Keep submission evidence directories tracked in Git
 !html-reports/
 !proof-image/
