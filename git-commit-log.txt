@@ -3,10 +3,12 @@ HW04 - Automation Testing (EShop SUT) — Git Commit Log
 Student : Tran Dai Hiep (MSSV: 23120256)
 Repo    : https://github.com/Hidebray/SoftwareTesting_HW04_23120256
 Branch  : main
-Summary : 18 total commits | 12 commits modifying *.spec.ts (>= 8 required)
+Summary : 20 total commits | 12 commits modifying *.spec.ts (>= 8 required)
 ================================================================================
 
 --- COMPACT SUMMARY (git log --oneline) ---
+d4e3d82 chore(package): add submission packaging script and ignore root submission zip
+0713965 docs(git): export full Git commit log (git-commit-log.txt)
 6cfe531 docs(final): add 9-run HTML reports, main/bug reports (MD+PDF), GitHub Issues proofs, AI audit/critique, and README
 35926d9 docs(bugs): add 16 RAW Playwright failure screenshots (Rule 9) for FR-02, FR-08, FR-13 defects
 513c2c9 docs(fr05): add Stage 5 multi-browser runner, attributed HTML reports, and gap analysis for FR-05 demo
@@ -41,6 +43,25 @@ ef80b2e fix(fr02): fix fragile selectors, weak assertions, and error-position ch
 743e5e6 test(fr02): add raw AI-generated draft spec and external JSON test data for FR-02
 
 --- DETAILED COMMIT HISTORY (git log --stat --date=iso) ---
+commit d4e3d823c35021372c06e5ee48b7431163842233
+Author: Hidebray <daihiep10092005@gmail.com>
+Date:   2026-12-14 12:10:42 +0700
+
+    chore(package): add submission packaging script and ignore root submission zip
+
+ .gitignore                    |   3 +
+ scripts/package_submission.py | 211 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 214 insertions(+)
+
+commit 0713965288e98f33c0c3ff178558e0402e2d653d
+Author: Hidebray <daihiep10092005@gmail.com>
+Date:   2026-12-14 12:05:10 +0700
+
+    docs(git): export full Git commit log (git-commit-log.txt)
+
+ git-commit-log.txt | 856 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 856 insertions(+)
+
 commit 6cfe531c2c795b3ffe430bdaaea80159274eb360
 Author: Hidebray <daihiep10092005@gmail.com>
 Date:   2026-12-14 12:04:40 +0700
