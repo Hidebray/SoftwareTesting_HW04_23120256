@@ -1,0 +1,259 @@
+{
+  "featureId": "FR-13",
+  "featureName": "Dashboard (Web Admin)",
+  "app": "admin",
+  "route": "/",
+  "defaults": {
+    "adminEmail": "admin@eshop.com",
+    "adminPassword": "Admin123!",
+    "sampleShippingAddress": "227 Nguyen Van Cu, Q5, TP.HCM",
+    "currencyFormatRegex": "^[\\d.,]+\\s*₫$",
+    "statusLabels": {
+      "pending": "Chờ xác nhận",
+      "confirmed": "Đã xác nhận",
+      "shipping": "Đang giao",
+      "delivered": "Đã giao",
+      "canceled": "Đã hủy"
+    }
+  },
+  "testCases": [
+    {
+      "id": "TC_FR13_01",
+      "hw02Ref": "TC_DT_FR13_01",
+      "category": "Positive",
+      "executionGroup": "admin_login_positive",
+      "title": "Admin logs in with valid credentials and views Dashboard shell and KPI cards",
+      "input": {
+        "email": "admin@eshop.com",
+        "password": "Admin123!"
+      },
+      "expected": {
+        "loginHttpStatus": 200,
+        "ordersApiHttpStatus": 200,
+        "sidebarHeading": "EShop Admin",
+        "dashboardHeading": "Dashboard",
+        "revenueCardHeading": "Tổng doanh thu (Delivered)",
+        "totalOrdersCardHeading": "Tổng số đơn hàng",
+        "kpiCardCount": 2,
+        "shouldHaveAdminToken": true,
+        "passwordInputType": "password"
+      }
+    },
+    {
+      "id": "TC_FR13_02",
+      "hw02Ref": "TC_DT_FR13_02",
+      "category": "Negative Role",
+      "executionGroup": "admin_login_negative",
+      "title": "Standard customer account is blocked from logging into Admin Portal UI",
+      "input": {
+        "userStrategy": "fresh_customer",
+        "wrongPassword": false
+      },
+      "expected": {
+        "loginHttpStatus": 200,
+        "dialogContains": "Bạn không phải là admin!",
+        "loginHeading": "Admin Login",
+        "shouldHaveAdminToken": false,
+        "passwordInputType": "password"
+      }
+    },
+    {
+      "id": "TC_FR13_03",
+      "hw02Ref": "Negative Auth",
+      "category": "Negative",
+      "executionGroup": "admin_login_negative",
+      "title": "Admin login with wrong password triggers error alert and does not issue adminToken",
+      "input": {
+        "userStrategy": "seeded_admin",
+        "email": "admin@eshop.com",
+        "password": "WrongAdminPassword999!",
+        "wrongPassword": true
+      },
+      "expected": {
+        "loginHttpStatus": 401,
+        "dialogContains": "Đăng nhập thất bại",
+        "loginHeading": "Admin Login",
+        "shouldHaveAdminToken": false,
+        "passwordInputType": "password"
+      }
+    },
+    {
+      "id": "TC_FR13_04",
+      "hw02Ref": "TC_DT_FR13_03/04",
+      "category": "Security BFLA",
+      "executionGroup": "security_bfla",
+      "title": "Customer JWT is rejected with HTTP 403 on Admin APIs and blocked from Admin Dashboard UI",
+      "input": {
+        "userStrategy": "fresh_customer",
+        "adminEndpoints": [
+          "/api/admin/orders",
+          "/api/admin/users"
+        ]
+      },
+      "expected": {
+        "expectedApiStatus": 403,
+        "loginHeading": "Admin Login",
+        "shouldHaveAdminToken": false
+      }
+    },
+    {
+      "id": "TC_FR13_05",
+      "hw02Ref": "TC_DT_FR13_05/06",
+      "category": "Negative Token",
+      "executionGroup": "security_invalid_token",
+      "title": "Missing and forged JWT tokens are rejected by Admin API and cleared by Admin UI",
+      "input": {
+        "endpoint": "/api/admin/orders",
+        "fakeToken": "invalid.jwt.token.forged"
+      },
+      "expected": {
+        "unauthenticatedStatus": 401,
+        "forgedTokenAllowedStatuses": [401, 403],
+        "loginHeading": "Admin Login",
+        "shouldHaveAdminToken": false
+      }
+    },
+    {
+      "id": "TC_FR13_06",
+      "hw02Ref": "TC_BVA_FR13_01",
+      "category": "BVA (K=0)",
+      "executionGroup": "revenue_zero_baseline",
+      "title": "Dashboard displays 0 ₫ revenue when zero orders have status delivered (K=0)",
+      "input": {
+        "deliveredCount": 0
+      },
+      "expected": {
+        "expectedRevenue": 0,
+        "currencyFormatRegex": "^[\\d.,]+\\s*₫$"
+      }
+    },
+    {
+      "id": "TC_FR13_07",
+      "hw02Ref": "TC_DT_FR13_07",
+      "category": "Domain State",
+      "executionGroup": "revenue_non_delivered",
+      "title": "Pending order is excluded from Delivered Revenue KPI",
+      "input": {
+        "orderAmount": 300000,
+        "transitions": []
+      },
+      "expected": {
+        "expectedRevenueDelta": 0,
+        "finalStatus": "pending"
+      }
+    },
+    {
+      "id": "TC_FR13_08",
+      "hw02Ref": "TC_DT_FR13_08",
+      "category": "Domain State",
+      "executionGroup": "revenue_non_delivered",
+      "title": "Confirmed and shipping orders are excluded from Delivered Revenue KPI",
+      "input": {
+        "orderAmount": 300000,
+        "transitions": ["confirmed", "shipping"]
+      },
+      "expected": {
+        "expectedRevenueDelta": 0,
+        "finalStatus": "shipping"
+      }
+    },
+    {
+      "id": "TC_FR13_09",
+      "hw02Ref": "TC_BVA_FR13_02/TC_DT_FR13_09",
+      "category": "BVA (K=1)",
+      "executionGroup": "revenue_delivered_count_bva",
+      "title": "Delivering 1 order (300,000 ₫) via Admin UI increases Delivered Revenue KPI by exactly 300,000 ₫",
+      "input": {
+        "orderAmounts": [300000],
+        "deliverViaUi": true
+      },
+      "expected": {
+        "statusUpdateHttpStatus": 200,
+        "deliveredBadgeText": "Đã giao",
+        "expectedRevenueDelta": 300000
+      }
+    },
+    {
+      "id": "TC_FR13_10",
+      "hw02Ref": "TC_BVA_FR13_03",
+      "category": "BVA (K=2)",
+      "executionGroup": "revenue_delivered_count_bva",
+      "title": "Delivering 2 orders (300,000 ₫ + 300,000 ₫) increases Delivered Revenue KPI by exactly 600,000 ₫",
+      "input": {
+        "orderAmounts": [300000, 300000],
+        "deliverViaUi": false
+      },
+      "expected": {
+        "statusUpdateHttpStatus": 200,
+        "deliveredBadgeText": "Đã giao",
+        "expectedRevenueDelta": 600000
+      }
+    },
+    {
+      "id": "TC_FR13_11",
+      "hw02Ref": "TC_BVA_FR13_04/05/06/07",
+      "category": "BVA (Amount)",
+      "executionGroup": "revenue_amount_bva",
+      "title": "Delivered Revenue KPI increases by exact boundary order amounts (A = 0, 1, 299999, 300001)",
+      "input": {
+        "boundaryAmounts": [
+          { "label": "A=0 (On/Min)", "amount": 0 },
+          { "label": "A=1 (Off/Above 0)", "amount": 1 },
+          { "label": "A=299999 (T-1)", "amount": 299999 },
+          { "label": "A=300001 (T+1)", "amount": 300001 }
+        ]
+      },
+      "expected": {
+        "statusUpdateHttpStatus": 200
+      }
+    },
+    {
+      "id": "TC_FR13_12",
+      "hw02Ref": "TC_GUI_FR13_01",
+      "category": "KPI Logic",
+      "executionGroup": "kpi_canceled_exclusion",
+      "title": "Total Orders KPI excludes canceled orders from active order count",
+      "input": {
+        "orderAmount": 300000,
+        "cancelOrder": true
+      },
+      "expected": {
+        "expectedActiveOrderCountDelta": 0,
+        "expectedRevenueDelta": 0
+      }
+    },
+    {
+      "id": "TC_FR13_13",
+      "hw02Ref": "TC_DT_FR13_10/TC_GUI_FR13_02",
+      "category": "State Machine",
+      "executionGroup": "state_machine_canceled",
+      "title": "Canceled order hides Mark Delivered button in UI and rejects canceled->delivered transition with HTTP 400",
+      "input": {
+        "orderAmount": 300000,
+        "forbiddenActionButtonText": "Đánh dấu Đã giao",
+        "forbiddenTargetStatus": "delivered"
+      },
+      "expected": {
+        "canceledBadgeText": "Đã hủy",
+        "expectedForbiddenButtonCount": 0,
+        "expectedTransitionHttpStatus": 400
+      }
+    },
+    {
+      "id": "TC_FR13_14",
+      "hw02Ref": "TC_GUI_FR13_03 + Session",
+      "category": "Positive GUI",
+      "executionGroup": "gui_format_and_logout",
+      "title": "Dashboard revenue KPI follows VND currency format and Logout clears adminToken back to Admin Login",
+      "input": {
+        "email": "admin@eshop.com",
+        "password": "Admin123!"
+      },
+      "expected": {
+        "currencyFormatRegex": "^[\\d.,]+\\s*₫$",
+        "loginHeading": "Admin Login",
+        "shouldHaveAdminTokenAfterLogout": false
+      }
+    }
+  ]
+}
