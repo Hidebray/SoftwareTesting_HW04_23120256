@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import rawFr02Data from '../../test-data/fr02_login.json';
 import { loginViaApi, registerFreshUser } from '../fixtures/sut-helpers';
 import { LoginPage } from '../pages/LoginPage';
@@ -69,6 +69,37 @@ function getCaseById(id: string): Fr02TestCase {
     throw new Error(`Test case ${id} not found in test-data/fr02_login.json`);
   }
   return found;
+}
+
+/**
+ * Deterministically drives an isolated test user into a confirmed HTTP 403
+ * locked state via POST /api/login, polling until SQLite commits the non-awaited
+ * `db.run` UPDATE in eshop-sut/backend/server.js.
+ */
+async function ensureAccountLockedViaApi(
+  request: APIRequestContext,
+  email: string,
+  wrongPassword: string,
+  attemptsToLock: number,
+): Promise<void> {
+  let confirmedLocked = false;
+  for (let i = 0; i < attemptsToLock; i++) {
+    const res = await loginViaApi(request, email, wrongPassword);
+    if (res.status === 403) {
+      confirmedLocked = true;
+      break;
+    }
+  }
+
+  if (!confirmedLocked) {
+    await expect
+      .poll(async () => (await loginViaApi(request, email, wrongPassword)).status, {
+        message: `Account ${email} must reach confirmed HTTP 403 locked state before UI test`,
+        timeout: 5_000,
+        intervals: [150, 250, 500],
+      })
+      .toBe(403);
+  }
 }
 
 test.describe('FR-02: Login and Account Lockout', () => {
@@ -238,13 +269,17 @@ test.describe('FR-02: Login and Account Lockout', () => {
         tc.input.wrongPassword ?? 'WrongPass999!',
       );
       expect(wrongResp.status()).toBe(tc.expected.wrongAttemptHttpStatus);
+      await expect(loginPage.errorBanner).toBeVisible();
     }
 
     const validResp = await loginPage.submitAndWaitForLoginResponse(
       freshUser.email,
       freshUser.password,
     );
-    expect(validResp.status()).toBe(tc.expected.finalValidLoginHttpStatus);
+    expect(
+      validResp.status(),
+      'SRS FR-02: Account must NOT lock after only 2 failed attempts (N=2 < 3)',
+    ).toBe(tc.expected.finalValidLoginHttpStatus);
     await expect(page).toHaveURL(new RegExp(tc.expected.urlRegex ?? '/$'));
     const token = await page.evaluate(() => window.localStorage.getItem('token'));
     expect(token).toBeTruthy();
@@ -262,10 +297,12 @@ test.describe('FR-02: Login and Account Lockout', () => {
       browserName,
     });
 
-    const attemptsToLock = tc.input.wrongAttemptsToTriggerLock ?? 3;
-    for (let i = 0; i < attemptsToLock; i++) {
-      await loginViaApi(request, freshUser.email, tc.input.wrongPassword ?? 'WrongPass999!');
-    }
+    await ensureAccountLockedViaApi(
+      request,
+      freshUser.email,
+      tc.input.wrongPassword ?? 'WrongPass999!',
+      tc.input.wrongAttemptsToTriggerLock ?? 3,
+    );
 
     const loginPage = new LoginPage(page);
     await loginPage.goto();
@@ -301,10 +338,12 @@ test.describe('FR-02: Login and Account Lockout', () => {
       browserName,
     });
 
-    const attemptsToLock = tc.input.wrongAttemptsToTriggerLock ?? 3;
-    for (let i = 0; i < attemptsToLock; i++) {
-      await loginViaApi(request, freshUser.email, tc.input.wrongPassword ?? 'WrongPass999!');
-    }
+    await ensureAccountLockedViaApi(
+      request,
+      freshUser.email,
+      tc.input.wrongPassword ?? 'WrongPass999!',
+      tc.input.wrongAttemptsToTriggerLock ?? 3,
+    );
 
     const beforeWait = await loginViaApi(request, freshUser.email, freshUser.password);
     expect(beforeWait.status).toBe(tc.expected.lockedHttpStatusBeforeWait);
@@ -319,7 +358,10 @@ test.describe('FR-02: Login and Account Lockout', () => {
       freshUser.email,
       freshUser.password,
     );
-    expect(afterWaitResp.status()).toBe(tc.expected.unlockedHttpStatusAfterWait);
+    expect(
+      afterWaitResp.status(),
+      'SRS FR-02: Account must unlock automatically after 30s cooldown (waited 31s)',
+    ).toBe(tc.expected.unlockedHttpStatusAfterWait);
     await expect(page).toHaveURL(new RegExp(tc.expected.urlRegex ?? '/$'));
 
     const token = await page.evaluate(() => window.localStorage.getItem('token'));
@@ -334,6 +376,7 @@ test.describe('FR-02: Login and Account Lockout', () => {
     const loginPage = new LoginPage(page);
     await loginPage.goto();
 
+    // Use real keystroke input (pressSequentially) so HTML5 validity.tooShort evaluates accurately across browsers
     await loginPage.passwordInput.pressSequentially(tc.input.belowBoundaryPassword ?? 'Pass12!');
     await expect
       .soft(loginPage.passwordInput, 'SRS requires minimum password length of 8 characters')
@@ -343,11 +386,15 @@ test.describe('FR-02: Login and Account Lockout', () => {
     expect
       .soft(belowValidity.tooShort, '7-character password must trigger HTML5 validity.tooShort')
       .toBe(tc.expected.belowBoundaryTooShort);
+    expect
+      .soft(belowValidity.valid, '7-character password must fail HTML5 validity check')
+      .toBe(false);
 
     await loginPage.passwordInput.clear();
     await loginPage.passwordInput.pressSequentially(tc.input.onBoundaryPassword ?? 'Pass123!');
     const onValidity = await loginPage.getInputValidity('password');
     expect(onValidity.tooShort).toBe(tc.expected.onBoundaryTooShort);
+    expect(onValidity.valid).toBe(true);
   });
 
   // TC_FR02_12: GUI / Security — Password input masking
