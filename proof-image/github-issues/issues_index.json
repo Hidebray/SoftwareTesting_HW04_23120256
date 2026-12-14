@@ -1,0 +1,114 @@
+[
+  {
+    "number": 1,
+    "bug_id": "BUG_FR02_01",
+    "title": "[BUG_FR02_01] Premature account lockout: login_attempts increments by +2 instead of +1 (locks after 2 failures)",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/1",
+    "img": "BUG_FR02_01_lockout_increment_by_2_raw.png"
+  },
+  {
+    "number": 2,
+    "bug_id": "BUG_FR02_02",
+    "title": "[BUG_FR02_02] Account lockout duration hardcoded to 180s (3 minutes) instead of SRS-mandated 30s",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/2",
+    "img": "BUG_FR02_02_lockout_duration_180s_raw.png"
+  },
+  {
+    "number": 3,
+    "bug_id": "BUG_FR02_03",
+    "title": "[BUG_FR02_03] Password input renders as type='text', exposing password in plaintext on screen",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/3",
+    "img": "BUG_FR02_03_plaintext_password_input_raw.png"
+  },
+  {
+    "number": 4,
+    "bug_id": "BUG_FR02_04 & BUG_FR02_06",
+    "title": "[BUG_FR02_04 / BUG_FR02_06] Login page displays wrong heading 'Đăng Ký', label 'Username', and English button 'Sign In'",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/4",
+    "img": "BUG_FR02_04_06_login_heading_label_button_raw.png"
+  },
+  {
+    "number": 5,
+    "bug_id": "BUG_FR02_05",
+    "title": "[BUG_FR02_05] Email input uses type='text' instead of type='email', bypassing HTML5 email validation",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/5",
+    "img": "BUG_FR02_05_email_input_missing_html5_type_raw.png"
+  },
+  {
+    "number": 6,
+    "bug_id": "BUG_FR02_07",
+    "title": "[BUG_FR02_07] Login error banner renders below submit button instead of above (FR-22 violation)",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/6",
+    "img": "BUG_FR02_07_error_banner_below_submit_raw.png"
+  },
+  {
+    "number": 7,
+    "bug_id": "BUG_FR02_09",
+    "title": "[BUG_FR02_09] Login password input lacks client-side minLength=8 boundary constraint",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/7",
+    "img": "BUG_FR02_09_missing_password_minlength_raw.png"
+  },
+  {
+    "number": 8,
+    "bug_id": "BUG_FR08_01",
+    "title": "[BUG_FR08_01] Checkout UI renders editable <input type='number'> for total order amount",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/8",
+    "img": "BUG_FR08_01_editable_total_amount_input_raw.png"
+  },
+  {
+    "number": 9,
+    "bug_id": "BUG_FR08_02",
+    "title": "[BUG_FR08_02] Backend POST /api/checkout trusts client-supplied total_amount (accepts 0, -1, 1, T-1, T+1)",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/9",
+    "img": "BUG_FR08_02_backend_accepts_tampered_total_raw.png"
+  },
+  {
+    "number": 10,
+    "bug_id": "BUG_FR08_03",
+    "title": "[BUG_FR08_03] Shopping cart is not cleared after successful checkout (missing clearCart() call)",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/10",
+    "img": "BUG_FR08_03_cart_not_cleared_after_checkout_raw.png"
+  },
+  {
+    "number": 11,
+    "bug_id": "BUG_FR08_04",
+    "title": "[BUG_FR08_04] Checkout UI omits required Shipping Address input field",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/11",
+    "img": "BUG_FR08_04_missing_shipping_address_field_raw.png"
+  },
+  {
+    "number": 12,
+    "bug_id": "BUG_FR08_05",
+    "title": "[BUG_FR08_05] Checkout allows submitting empty-cart orders (N=0) with HTTP 200",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/12",
+    "img": "BUG_FR08_05_empty_cart_checkout_allowed_raw.png"
+  },
+  {
+    "number": 13,
+    "bug_id": "BUG_FR13_01",
+    "title": "[BUG_FR13_01] Admin Dashboard doubles Delivered Revenue KPI (total_amount * 2)",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/13",
+    "img": "BUG_FR13_01_doubled_delivered_revenue_kpi_raw.png"
+  },
+  {
+    "number": 14,
+    "bug_id": "BUG_FR13_02",
+    "title": "[BUG_FR13_02] Broken Function Level Authorization (BFLA): Customer JWT accesses /api/admin/* and Admin Dashboard",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/14",
+    "img": "BUG_FR13_02_bfla_customer_access_admin_api_raw.png"
+  },
+  {
+    "number": 15,
+    "bug_id": "BUG_FR13_03",
+    "title": "[BUG_FR13_03] Admin Dashboard Total Orders KPI erroneously includes canceled orders",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/15",
+    "img": "BUG_FR13_03_total_orders_includes_canceled_raw.png"
+  },
+  {
+    "number": 16,
+    "bug_id": "BUG_FR13_04",
+    "title": "[BUG_FR13_04] Order State Machine allows forbidden transition from final state 'canceled' to 'delivered'",
+    "url": "https://github.com/Hidebray/SoftwareTesting_HW04_23120256/issues/16",
+    "img": "BUG_FR13_04_canceled_to_delivered_transition_raw.png"
+  }
+]
