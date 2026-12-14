@@ -363,7 +363,7 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
           const completeBtn = orderRow.getByRole('button', { name: 'Hoàn thành' });
           await expect(completeBtn).toBeVisible();
 
-          const [statusUpdateRes] = await Promise.all([
+          const [statusUpdateRes, refreshedOrdersRes] = await Promise.all([
             page.waitForResponse(
               (res) =>
                 res.url().includes(`/api/admin/orders/${orderId}/status`) &&
@@ -376,7 +376,18 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
           ]);
 
           expect(statusUpdateRes.status()).toBe(tc.expected.statusUpdateHttpStatus ?? 200);
-          await expect(orderRow).toContainText(tc.expected.deliveredBadgeText ?? 'Đã giao');
+          expect(refreshedOrdersRes.status()).toBe(200);
+          const refreshedOrders = (await refreshedOrdersRes.json()) as Array<{
+            id: number;
+            status: string;
+          }>;
+          const deliveredRecord = refreshedOrders.find((o) => o.id === orderId);
+          expect(deliveredRecord?.status).toBe('delivered');
+
+          const statusBadge = orderRow.locator('span');
+          await expect(statusBadge).toHaveText(tc.expected.deliveredBadgeText ?? 'Đã giao');
+          await expect(statusBadge).toHaveClass(/bg-green-100/);
+          await expect(completeBtn).toHaveCount(0);
           await adminPage.openDashboardTab();
         } else {
           const deliverRes = await updateOrderStatusViaApi(request, adminToken, orderId, 'delivered');
@@ -409,6 +420,7 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
 
     for (const boundary of tc11.input.boundaryAmounts ?? []) {
       const revenueBefore = await adminPage.getRevenueAmount();
+      const totalOrdersBefore = await adminPage.getTotalOrdersCount();
 
       const orderRes = await createOrderViaApi(request, customerLogin.body.token!, {
         total_amount: boundary.amount,
@@ -428,6 +440,12 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
       );
 
       await adminPage.reloadDashboard();
+      const totalOrdersAfter = await adminPage.getTotalOrdersCount();
+      expect(totalOrdersAfter).toBe(totalOrdersBefore + 1);
+
+      const revenueText = await adminPage.getRevenueText();
+      expect(revenueText).toMatch(new RegExp(fr13Data.defaults.currencyFormatRegex));
+
       const revenueAfter = await adminPage.getRevenueAmount();
       expect
         .soft(
@@ -465,7 +483,11 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
     const cancelRes = await updateOrderStatusViaApi(request, adminToken, orderId, 'canceled');
     expect(cancelRes.status).toBe(200);
 
-    await adminPage.reloadDashboard();
+    const reloadRes = await adminPage.reloadDashboard();
+    const allOrders = (await reloadRes.json()) as Array<{ id: number; status: string }>;
+    const canceledRecord = allOrders.find((o) => o.id === orderId);
+    expect(canceledRecord?.status).toBe('canceled');
+
     const totalOrdersAfter = await adminPage.getTotalOrdersCount();
     const revenueAfter = await adminPage.getRevenueAmount();
 
@@ -503,7 +525,9 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
 
     const canceledRow = adminPage.getOrderRow(orderId);
     await expect(canceledRow).toBeVisible();
-    await expect(canceledRow).toContainText(tc13.expected.canceledBadgeText ?? 'Đã hủy');
+    const canceledBadge = canceledRow.locator('span');
+    await expect(canceledBadge).toHaveText(tc13.expected.canceledBadgeText ?? 'Đã hủy');
+    await expect(canceledBadge).toHaveClass(/bg-red-100/);
 
     const forbiddenButton = canceledRow.getByRole('button', {
       name: tc13.input.forbiddenActionButtonText ?? 'Đánh dấu Đã giao',
@@ -527,6 +551,12 @@ test.describe('FR-13: Dashboard (Web Admin)', () => {
         'Backend PUT /api/admin/orders/:id/status must reject canceled -> delivered with HTTP 400',
       )
       .toBe(tc13.expected.expectedTransitionHttpStatus ?? 400);
+    expect
+      .soft(
+        transitionRes.body.error,
+        'Backend rejection for canceled -> delivered must include an error explanation payload',
+      )
+      .toBeTruthy();
   });
 
   // TC_FR13_14: Currency Formatting Standard & Admin Logout Persistence Across Reload
