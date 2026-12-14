@@ -64,6 +64,7 @@
         "urlRegex": "/login$",
         "shouldHaveToken": false,
         "shouldShowError": true,
+        "uiErrorContains": "Đăng nhập thất bại",
         "apiErrorContains": "Invalid email or password"
       }
     },
@@ -82,6 +83,7 @@
         "urlRegex": "/login$",
         "shouldHaveToken": false,
         "shouldShowError": true,
+        "uiErrorContains": "Đăng nhập thất bại",
         "apiErrorContains": "Invalid email or password",
         "shouldBeLockedAfter": false
       }
@@ -196,6 +198,7 @@
       "expected": {
         "lockedHttpStatus": 403,
         "apiErrorContains": "khóa",
+        "uiErrorContains": "Đăng nhập thất bại",
         "urlRegex": "/login$",
         "shouldHaveToken": false,
         "shouldShowError": true
@@ -226,7 +229,7 @@
       "category": "bva",
       "executionGroup": "password_length_bva",
       "title": "BVA L=7 vs L=8: Password under 8 characters is rejected by client minLength validation",
-      "userStrategy": "fresh_api_user",
+      "userStrategy": "none",
       "input": {
         "belowBoundaryPassword": "Pass12!",
         "belowBoundaryLength": 7,
@@ -264,6 +267,7 @@
       "expected": {
         "expectedHeading": "Đăng nhập",
         "expectedEmailLabel": "Email",
+        "expectedPasswordLabel": "Mật khẩu",
         "expectedSubmitButtonText": "Đăng nhập"
       }
     },
@@ -281,6 +285,7 @@
       "expected": {
         "httpStatus": 401,
         "shouldShowError": true,
+        "uiErrorContains": "Đăng nhập thất bại",
         "errorMustBeAboveSubmitButton": true
       }
     }

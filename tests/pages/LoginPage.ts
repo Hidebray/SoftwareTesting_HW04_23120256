@@ -35,9 +35,11 @@ export class LoginPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.card = page.locator('main > div');
-    this.form = page.locator('main form');
-    this.heading = this.card.locator('h2');
+    // Scope strictly to the login card containing a direct <form> child so
+    // post-login redirects to `/` (Home) never collide with Home layout divs.
+    this.card = page.locator('main > div:has(> form)');
+    this.form = this.card.locator(':scope > form');
+    this.heading = this.card.locator(':scope > h2');
     this.emailLabel = this.form.locator(':scope > div').nth(0).locator('label');
     this.emailInput = this.form.locator('input').nth(0);
     this.passwordLabel = this.form.locator(':scope > div').nth(1).locator('label');
@@ -45,7 +47,8 @@ export class LoginPage {
     this.submitButton = this.form.locator('button[type="submit"]');
     this.forgotPasswordLink = this.form.locator('a[href="/forgot-password"]');
     this.registerLink = this.form.locator('a[href="/register"]');
-    this.errorBanner = this.card.locator(':scope > [role="alert"], :scope > div');
+    // Narrow error banner strictly to alert / red error banner inside the login card.
+    this.errorBanner = this.card.locator('[role="alert"], .bg-red-100.text-red-700');
     this.header = page.locator('header');
   }
 
